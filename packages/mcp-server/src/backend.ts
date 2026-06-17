@@ -41,6 +41,13 @@ import { DSA5CharacterCreator } from './systems/dsa5/character-creator.js';
 import { DnD5eAddFeatureTool } from './tools/dnd5e/add-feature.js';
 import { DnD5eNpcTools } from './tools/dnd5e/npc.js';
 import { DnD5eFeaturesFromCompendiumTools } from './tools/dnd5e/features.js';
+import { PF2eNpcTools } from './tools/pf2e/npc.js';
+import { PF2eAbilityTools } from './tools/pf2e/ability.js';
+import { PF2eFeaturesFromCompendiumTools } from './tools/pf2e/features.js';
+import { PF2eRemoveTools } from './tools/pf2e/remove.js';
+import { PF2eUpdateTools } from './tools/pf2e/update.js';
+import { PF2eSpellcastingTools } from './tools/pf2e/spellcasting.js';
+import { PF2eItemTools } from './tools/pf2e/item.js';
 
 const CONTROL_HOST = '127.0.0.1';
 
@@ -190,15 +197,16 @@ function acquireLock(): boolean {
             if (evaluateLockFile(lockPid, LOCK_FILE) === 'orphaned') {
               console.error(
                 `Removing orphaned backend lock for PID ${lockPid} ` +
-                `(process is not node.exe or lock file is stale)`,
+                  `(process is not node.exe or lock file is stale)`
               );
-              try { fs.unlinkSync(LOCK_FILE); } catch {}
+              try {
+                fs.unlinkSync(LOCK_FILE);
+              } catch {}
               lockFd = fs.openSync(LOCK_FILE, 'wx');
             } else {
               // Backend is genuinely running — exit gracefully
               return false;
             }
-
           } catch {
             console.error(`Removing stale backend lock for PID ${lockPid}`);
 
@@ -1189,9 +1197,23 @@ async function startBackend(): Promise<void> {
 
   const dsa5CharacterCreator = new DSA5CharacterCreator({ foundryClient, logger });
 
-  const dnd5eAddFeatureTool              = new DnD5eAddFeatureTool({ foundryClient, logger });
-  const dnd5eNpcTools                    = new DnD5eNpcTools({ foundryClient, logger });
-  const dnd5eFeaturesFromCompendiumTools = new DnD5eFeaturesFromCompendiumTools({ foundryClient, logger });
+  const dnd5eAddFeatureTool = new DnD5eAddFeatureTool({ foundryClient, logger });
+  const dnd5eNpcTools = new DnD5eNpcTools({ foundryClient, logger });
+  const dnd5eFeaturesFromCompendiumTools = new DnD5eFeaturesFromCompendiumTools({
+    foundryClient,
+    logger,
+  });
+
+  const pf2eNpcTools = new PF2eNpcTools({ foundryClient, logger });
+  const pf2eAbilityTools = new PF2eAbilityTools({ foundryClient, logger });
+  const pf2eFeaturesFromCompendiumTools = new PF2eFeaturesFromCompendiumTools({
+    foundryClient,
+    logger,
+  });
+  const pf2eRemoveTools = new PF2eRemoveTools({ foundryClient, logger });
+  const pf2eUpdateTools = new PF2eUpdateTools({ foundryClient, logger });
+  const pf2eSpellcastingTools = new PF2eSpellcastingTools({ foundryClient, logger });
+  const pf2eItemTools = new PF2eItemTools({ foundryClient, logger });
 
   const questCreationTools = new QuestCreationTools({ foundryClient, logger });
 
@@ -1414,6 +1436,14 @@ async function startBackend(): Promise<void> {
     ...dnd5eNpcTools.getToolDefinitions(),
     ...dnd5eFeaturesFromCompendiumTools.getToolDefinitions(),
 
+    ...pf2eNpcTools.getToolDefinitions(),
+    ...pf2eAbilityTools.getToolDefinitions(),
+    ...pf2eFeaturesFromCompendiumTools.getToolDefinitions(),
+    ...pf2eRemoveTools.getToolDefinitions(),
+    ...pf2eUpdateTools.getToolDefinitions(),
+    ...pf2eSpellcastingTools.getToolDefinitions(),
+    ...pf2eItemTools.getToolDefinitions(),
+
     ...questCreationTools.getToolDefinitions(),
 
     ...diceRollTools.getToolDefinitions(),
@@ -1544,6 +1574,11 @@ async function startBackend(): Promise<void> {
 
                   break;
 
+                case 'find-compendium-uuid':
+                  result = await compendiumTools.handleFindCompendiumUuid(args);
+
+                  break;
+
                 // Scene tools
 
                 case 'get-current-scene':
@@ -1583,20 +1618,61 @@ async function startBackend(): Promise<void> {
                 // D&D 5e tools
 
                 case 'dnd5e-add-feature':
-
                   result = await dnd5eAddFeatureTool.handleAddFeature(args);
 
                   break;
 
                 case 'dnd5e-create-npc':
-
                   result = await dnd5eNpcTools.handleCreateNpc(args);
 
                   break;
 
                 case 'dnd5e-add-features-from-compendium':
+                  result =
+                    await dnd5eFeaturesFromCompendiumTools.handleAddFeaturesFromCompendium(args);
 
-                  result = await dnd5eFeaturesFromCompendiumTools.handleAddFeaturesFromCompendium(args);
+                  break;
+
+                // Pathfinder 2e creation tools
+
+                case 'pf2e-create-npc':
+                  result = await pf2eNpcTools.handleCreateNpc(args);
+
+                  break;
+
+                case 'pf2e-add-ability':
+                  result = await pf2eAbilityTools.handleAddAbility(args);
+
+                  break;
+
+                case 'pf2e-add-features-from-compendium':
+                  result =
+                    await pf2eFeaturesFromCompendiumTools.handleAddFeaturesFromCompendium(args);
+
+                  break;
+
+                case 'pf2e-remove-ability':
+                  result = await pf2eRemoveTools.handleRemoveAbility(args);
+
+                  break;
+
+                case 'pf2e-update-npc':
+                  result = await pf2eUpdateTools.handleUpdateNpc(args);
+
+                  break;
+
+                case 'pf2e-update-ability':
+                  result = await pf2eUpdateTools.handleUpdateAbility(args);
+
+                  break;
+
+                case 'pf2e-add-spellcasting':
+                  result = await pf2eSpellcastingTools.handleAddSpellcasting(args);
+
+                  break;
+
+                case 'pf2e-create-item':
+                  result = await pf2eItemTools.handleCreateItem(args);
 
                   break;
 

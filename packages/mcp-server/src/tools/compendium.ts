@@ -350,7 +350,98 @@ export class CompendiumTools {
           },
         },
       },
+      {
+        name: 'find-compendium-uuid',
+        description:
+          'Look up the UUID(s) of compendium documents by name so you can build clickable ' +
+          '@UUID[...]{Label} links in item/actor descriptions (spells, feats, conditions, ' +
+          "equipment, creatures, etc.). Matches on NAME only. Returns each match's uuid plus " +
+          'a ready-to-paste "link" string. Narrow results with documentType (e.g. "Item", ' +
+          '"Actor", "JournalEntry"). Tip: for common PF2e conditions you usually do not need ' +
+          'this — write @Condition[Name] in the description and it is resolved automatically.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            name: {
+              type: 'string',
+              description:
+                'Name (or partial name) of the compendium document to find. Min 2 characters.',
+            },
+            documentType: {
+              type: 'string',
+              description:
+                'Optional filter by Foundry document class: "Item", "Actor", "JournalEntry", etc. ' +
+                'Most linkable content (spells, feats, conditions, equipment) is "Item".',
+            },
+            limit: {
+              type: 'number',
+              description: 'Maximum number of matches to return (default 10, max 25).',
+              minimum: 1,
+              maximum: 25,
+            },
+          },
+          required: ['name'],
+        },
+      },
     ];
+  }
+
+  async handleFindCompendiumUuid(args: any): Promise<any> {
+    const schema = z.object({
+      name: z.string().min(2, 'name must be at least 2 characters'),
+      documentType: z.string().min(1).optional(),
+      limit: z.number().int().min(1).max(25).default(10),
+    });
+    const { name, documentType, limit } = schema.parse(args);
+
+    try {
+      const results: any[] = await this.foundryClient.query('foundry-mcp-bridge.searchCompendium', {
+        query: name,
+        packType: documentType,
+      });
+
+      // The bridge constructs a uuid on every result; fall back defensively if absent.
+      const mapped = results.map((r: any) => {
+        const docType = r.documentType ?? documentType ?? 'Item';
+        const uuid = r.uuid ?? `Compendium.${r.pack}.${docType}.${r.id}`;
+        return {
+          name: r.name,
+          documentType: docType,
+          subtype: r.type,
+          pack: r.pack,
+          packLabel: r.packLabel,
+          uuid,
+          link: `@UUID[${uuid}]{${r.name}}`,
+        };
+      });
+
+      // Rank exact (case-insensitive) name matches first, then take the top `limit`.
+      const lower = name.toLowerCase();
+      mapped.sort((a, b) => {
+        const aExact = a.name.toLowerCase() === lower ? 0 : 1;
+        const bExact = b.name.toLowerCase() === lower ? 0 : 1;
+        return aExact - bExact;
+      });
+      const matches = mapped.slice(0, limit);
+
+      return {
+        query: name,
+        documentType: documentType ?? 'any',
+        totalFound: results.length,
+        showing: matches.length,
+        matches,
+        message:
+          matches.length === 0
+            ? `No compendium documents found matching "${name}".`
+            : `Found ${matches.length} match${matches.length === 1 ? '' : 'es'} for "${name}". ` +
+              `Paste the "link" of the one you want into a description.`,
+      };
+    } catch (error) {
+      this.logger.error('Failed to look up compendium UUID', error);
+      throw new Error(
+        `Failed to look up compendium UUID: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
   }
 
   async handleSearchCompendium(args: any): Promise<any> {

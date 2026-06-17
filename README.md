@@ -1,6 +1,6 @@
 # Foundry VTT MCP Bridge
 
-Connect Foundry VTT to Claude Desktop for AI-powered campaign management through the Model Context Protocol (MCP). It currently supports Dungeons and Dragons Fifth Edition, Pathfinder Second Edition, Das Schwarze Augen Fifth Edition, Cosmere RPG System, & Warhammer Fantasy Roleplay 4th Edition. The majority of MCP tools are system agnostic or have features that are aware of the system it is working with, excluding some DSA 5 specific tools. 
+Connect Foundry VTT to Claude Desktop for AI-powered campaign management through the Model Context Protocol (MCP). It currently supports Dungeons and Dragons Fifth Edition, Pathfinder Second Edition, Das Schwarze Augen Fifth Edition, Cosmere RPG System, & Warhammer Fantasy Roleplay 4th Edition. The majority of MCP tools are system agnostic or have features that are aware of the system it is working with, excluding some DSA 5 specific tools.
 
 ## Overview
 
@@ -171,6 +171,14 @@ Once connected, ask Claude Desktop:
 - **38** dnd5e-create-npc (D&D 5e Only)
 - **39** dnd5e-add-feature (D&D 5e Only)
 - **40** dnd5e-add-features-from-compendium (D&D 5e Only)
+- **41** pf2e-create-npc (Pathfinder 2e Only)
+- **42** pf2e-add-ability (Pathfinder 2e Only — strikes, actions, passives, effects, with curated Rule Elements)
+- **43** pf2e-add-features-from-compendium (Pathfinder 2e Only)
+- **44** pf2e-remove-ability (Pathfinder 2e Only — delete strikes/actions/abilities/effects/items from an actor)
+- **45** pf2e-update-npc (Pathfinder 2e Only — edit an NPC's core stat-block values)
+- **46** pf2e-update-ability (Pathfinder 2e Only — edit an existing strike/action/ability/effect)
+- **47** pf2e-add-spellcasting (Pathfinder 2e Only — add a spellcasting entry and attach spells, compendium-first)
+- **48** pf2e-create-item (Pathfinder 2e Only — standalone world items: custom spells, effects, equipment, with curated Rule Elements)
 
 ## Settings
 

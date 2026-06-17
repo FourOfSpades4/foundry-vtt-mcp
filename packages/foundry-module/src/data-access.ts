@@ -69,6 +69,8 @@ interface CompendiumSearchResult {
   img?: string;
   pack: string;
   packLabel: string;
+  documentType?: string;
+  uuid?: string;
   system?: Record<string, unknown>;
   summary?: string;
   hasImage?: boolean;
@@ -2559,6 +2561,10 @@ export class FoundryDataAccess {
                 type: creature.type || 'npc',
                 pack: creature.pack,
                 packLabel: creature.packLabel || creature.pack,
+                documentType: 'Actor',
+                uuid:
+                  creature.uuid ||
+                  `Compendium.${creature.pack}.Actor.${creature.id || creature.name}`,
                 description: creature.description || '',
                 hasImage: creature.hasImage || !!creature.img,
                 summary: `CR ${creature.challengeRating} ${creature.creatureType} from ${creature.packLabel}`,
@@ -2683,6 +2689,7 @@ export class FoundryDataAccess {
               }
 
               // Standard index entry result
+              const docType = pack.metadata.type;
               results.push({
                 id: typedEntry._id || '',
                 name: typedEntry.name,
@@ -2690,6 +2697,9 @@ export class FoundryDataAccess {
                 img: typedEntry.img || undefined,
                 pack: pack.metadata.id,
                 packLabel: pack.metadata.label,
+                documentType: docType,
+                uuid:
+                  typedEntry.uuid || `Compendium.${pack.metadata.id}.${docType}.${typedEntry._id}`,
                 description: typedEntry.description || '',
                 hasImage: !!typedEntry.img,
                 summary: `${typedEntry.type} from ${pack.metadata.label}`,
@@ -7131,7 +7141,7 @@ export class FoundryDataAccess {
       if ((game.system as any).id !== 'dnd5e') {
         throw new Error(
           `addSaveFeatureToActor requires D&D 5e. ` +
-          `Current system: "${(game.system as any).id}".`,
+            `Current system: "${(game.system as any).id}".`
         );
       }
 
@@ -7140,7 +7150,7 @@ export class FoundryDataAccess {
       if (existing) {
         throw new Error(
           `Feature "${data.featureName}" already exists on actor "${actor.name}" ` +
-          `(id: ${existing.id}). Use a different name or remove the existing feature first.`,
+            `(id: ${existing.id}). Use a different name or remove the existing feature first.`
         );
       }
 
@@ -7209,7 +7219,7 @@ export class FoundryDataAccess {
               },
               damage: {
                 onSave: data.halfOnSave ? 'half' : 'none',
-                parts: data.damageParts.map((p) => ({
+                parts: data.damageParts.map(p => ({
                   custom: { enabled: false, formula: '' },
                   number: p.number,
                   denomination: p.denomination,
@@ -7232,24 +7242,27 @@ export class FoundryDataAccess {
       };
 
       // 7. Create embedded item
-      const [created] = await actor.createEmbeddedDocuments('Item', [itemData]) as any[];
+      const [created] = (await actor.createEmbeddedDocuments('Item', [itemData])) as any[];
 
-      this.auditLog('addSaveFeatureToActor', { actorId: actor.id, featureName: data.featureName }, 'success');
+      this.auditLog(
+        'addSaveFeatureToActor',
+        { actorId: actor.id, featureName: data.featureName },
+        'success'
+      );
 
       // 8. Return structured result
       return {
         success: true,
-        item:  { id: created.id,    name: created.name },
-        actor: { id: actor.id,      name: actor.name },
+        item: { id: created.id, name: created.name },
+        actor: { id: actor.id, name: actor.name },
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add save feature to actor`, error);
       this.auditLog(
         'addSaveFeatureToActor',
         { actorIdentifier: data.actorIdentifier, featureName: data.featureName },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -7299,29 +7312,26 @@ export class FoundryDataAccess {
       // 1. System guard
       if ((game.system as any).id !== 'dnd5e') {
         throw new Error(
-          `createNpcActor requires D&D 5e. ` +
-          `Current system: "${(game.system as any).id}".`,
+          `createNpcActor requires D&D 5e. ` + `Current system: "${(game.system as any).id}".`
         );
       }
 
       // 2. Duplicate check by name — only against other NPCs, so a player
       //    character sharing the name does not block NPC creation.
-      const existingActor = game.actors?.find(
-        (a: any) => a.name === data.name && a.type === 'npc',
-      );
+      const existingActor = game.actors?.find((a: any) => a.name === data.name && a.type === 'npc');
       if (existingActor) {
         throw new Error(
           `NPC "${data.name}" already exists (id: ${existingActor.id}). ` +
-          `Use a different name or remove the existing NPC first.`,
+            `Use a different name or remove the existing NPC first.`
         );
       }
 
       // 3. Soft validation — collect warnings, do NOT block creation
       const warnings: string[] = [];
       const allDamageValues: Array<{ field: string; value: string }> = [
-        ...data.damageImmunities.map((v) => ({ field: 'damageImmunities', value: v })),
-        ...data.damageResistances.map((v) => ({ field: 'damageResistances', value: v })),
-        ...data.damageVulnerabilities.map((v) => ({ field: 'damageVulnerabilities', value: v })),
+        ...data.damageImmunities.map(v => ({ field: 'damageImmunities', value: v })),
+        ...data.damageResistances.map(v => ({ field: 'damageResistances', value: v })),
+        ...data.damageVulnerabilities.map(v => ({ field: 'damageVulnerabilities', value: v })),
       ];
       for (const { field, value } of allDamageValues) {
         if (!NPC_DAMAGE_CANONICAL.has(value)) {
@@ -7356,9 +7366,8 @@ export class FoundryDataAccess {
       };
 
       // 7. AC block — omit flat when mode is "default"
-      const acBlock = data.acMode === 'flat'
-        ? { calc: 'flat', flat: data.acValue }
-        : { calc: 'default' };
+      const acBlock =
+        data.acMode === 'flat' ? { calc: 'flat', flat: data.acValue } : { calc: 'default' };
 
       // 8. Build full actor data
       const actorData: any = {
@@ -7369,60 +7378,60 @@ export class FoundryDataAccess {
           attributes: {
             ac: acBlock,
             hp: {
-              value:   data.hpAverage,
-              max:     data.hpAverage,
-              temp:    0,
+              value: data.hpAverage,
+              max: data.hpAverage,
+              temp: 0,
               tempmax: 0,
               formula: data.hpFormula,
             },
             movement: {
-              walk:    data.walkSpeed,
-              fly:     data.flySpeed,
-              swim:    data.swimSpeed,
-              climb:   data.climbSpeed,
-              burrow:  data.burrowSpeed,
-              units:   'ft',
-              hover:   data.hover,
+              walk: data.walkSpeed,
+              fly: data.flySpeed,
+              swim: data.swimSpeed,
+              climb: data.climbSpeed,
+              burrow: data.burrowSpeed,
+              units: 'ft',
+              hover: data.hover,
               special: '',
             },
             senses: {
-              darkvision:  data.darkvision,
-              blindsight:  data.blindsight,
+              darkvision: data.darkvision,
+              blindsight: data.blindsight,
               tremorsense: data.tremorsense,
-              truesight:   data.truesight,
-              units:       'ft',
-              special:     data.specialSenses,
+              truesight: data.truesight,
+              units: 'ft',
+              special: data.specialSenses,
             },
           },
           details: {
-            cr:        normalizedCR,
+            cr: normalizedCR,
             type: {
-              value:   data.creatureType,
+              value: data.creatureType,
               subtype: data.creatureSubtype,
             },
             alignment: data.alignment,
             biography: {
-              value:  data.biography,
+              value: data.biography,
               public: '',
             },
             source: {
               revision: 1,
-              rules:    data.sourceRules,
-              book:     data.sourceBook,
-              page:     data.sourcePage,
-              custom:   '',
-              license:  '',
+              rules: data.sourceRules,
+              book: data.sourceBook,
+              page: data.sourcePage,
+              custom: '',
+              license: '',
             },
           },
           traits: {
             size: NPC_SIZE_MAP[data.size] ?? 'med',
-            di:   { value: data.damageImmunities,      custom: '', bypasses: [] },
-            dr:   { value: data.damageResistances,     custom: '', bypasses: [] },
-            dv:   { value: data.damageVulnerabilities, custom: '', bypasses: [] },
-            ci:   { value: data.conditionImmunities,   custom: '' },
+            di: { value: data.damageImmunities, custom: '', bypasses: [] },
+            dr: { value: data.damageResistances, custom: '', bypasses: [] },
+            dv: { value: data.damageVulnerabilities, custom: '', bypasses: [] },
+            ci: { value: data.conditionImmunities, custom: '' },
             languages: {
-              value:         data.languages,
-              custom:        data.languagesCustom,
+              value: data.languages,
+              custom: data.languagesCustom,
               communication: {},
             },
           },
@@ -7447,21 +7456,154 @@ export class FoundryDataAccess {
       return {
         success: true,
         actor: {
-          id:     actor.id,
-          name:   actor.name,
-          cr:     npcFormatCR(normalizedCR),
+          id: actor.id,
+          name: actor.name,
+          cr: npcFormatCR(normalizedCR),
           folder: folderId ?? null,
         },
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to create NPC actor`, error);
       this.auditLog(
         'createNpcActor',
         { name: data.name },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Create PF2e NPC actor from scratch (pf2e-create-npc)
+  // ---------------------------------------------------------------------------
+
+  async createPf2eNpc(data: {
+    name: string;
+    level: number;
+    rarity: string;
+    size: string;
+    traits: string[];
+    abilities: { str: number; dex: number; con: number; int: number; wis: number; cha: number };
+    hp: number;
+    ac: number;
+    perception: number;
+    senses: string[];
+    saves: { fortitude: number; reflex: number; will: number };
+    speed: number;
+    otherSpeeds: Array<{ type: string; value: number }>;
+    skills: Array<{ skill: string; modifier: number }>;
+    languages: string[];
+    publicNotes: string;
+    blurb: string;
+  }): Promise<any> {
+    this.validateFoundryState();
+
+    try {
+      // 1. System guard
+      if ((game.system as any).id !== 'pf2e') {
+        throw new Error(
+          `createPf2eNpc requires Pathfinder 2e. ` + `Current system: "${(game.system as any).id}".`
+        );
+      }
+
+      // 2. Duplicate check by name — only against other NPCs.
+      const existingActor = game.actors?.find((a: any) => a.name === data.name && a.type === 'npc');
+      if (existingActor) {
+        throw new Error(
+          `NPC "${data.name}" already exists (id: ${existingActor.id}). ` +
+            `Use a different name or remove the existing NPC first.`
+        );
+      }
+
+      // 3. Folder
+      const folderId = await this.getOrCreateFolder('Foundry MCP Creatures', 'Actor');
+
+      // 4. Ability modifiers (PF2e stores .mod, not raw scores)
+      const abilities = {
+        str: { mod: data.abilities.str },
+        dex: { mod: data.abilities.dex },
+        con: { mod: data.abilities.con },
+        int: { mod: data.abilities.int },
+        wis: { mod: data.abilities.wis },
+        cha: { mod: data.abilities.cha },
+      };
+
+      // 5. Skills — record keyed by slug with a base total
+      const skills: Record<string, { base: number }> = {};
+      for (const { skill, modifier } of data.skills) {
+        skills[skill] = { base: modifier };
+      }
+
+      // 6. Build the NPC system object (paths confirmed against bestiary sources)
+      const actorData: any = {
+        name: data.name,
+        type: 'npc',
+        system: {
+          abilities,
+          attributes: {
+            ac: { value: data.ac, details: '' },
+            allSaves: { value: '' },
+            hp: { value: data.hp, max: data.hp, temp: 0, details: '' },
+            speed: { value: data.speed, otherSpeeds: data.otherSpeeds, details: '' },
+          },
+          details: {
+            blurb: data.blurb,
+            languages: { value: data.languages, details: '' },
+            level: { value: data.level },
+            publicNotes: data.publicNotes,
+            privateNotes: '',
+          },
+          initiative: { statistic: 'perception' },
+          perception: {
+            mod: data.perception,
+            senses: data.senses.map(label => ({ type: label })),
+            details: '',
+          },
+          resources: {},
+          saves: {
+            fortitude: { value: data.saves.fortitude, saveDetail: '' },
+            reflex: { value: data.saves.reflex, saveDetail: '' },
+            will: { value: data.saves.will, saveDetail: '' },
+          },
+          skills,
+          traits: {
+            rarity: data.rarity,
+            size: { value: data.size },
+            value: data.traits,
+          },
+        },
+      };
+
+      if (folderId) {
+        actorData.folder = folderId;
+      }
+
+      // 7. Create actor
+      const actor = await Actor.create(actorData);
+      if (!actor) {
+        throw new Error(`Failed to create PF2e NPC actor "${data.name}"`);
+      }
+
+      this.auditLog('createPf2eNpc', { name: data.name, level: data.level }, 'success');
+
+      return {
+        success: true,
+        actor: {
+          id: actor.id,
+          name: actor.name,
+          level: data.level,
+          folder: folderId ?? null,
+        },
+      };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to create PF2e NPC actor`, error);
+      this.auditLog(
+        'createPf2eNpc',
+        { name: data.name },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -7487,26 +7629,30 @@ export class FoundryDataAccess {
 
       // 2. Duplicate check
       const existing = actor.items.find(
-        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase(),
+        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase()
       );
       if (existing) {
         throw new Error(
           `An item named "${data.featureName}" already exists on actor "${actor.name}". ` +
-          `Remove or rename it first.`,
+            `Remove or rename it first.`
         );
       }
 
       // 3. Soft validation — collect warnings, never block
       const warnings: string[] = [];
 
-      for (const part of (data.damageParts as Array<{ number: number; denomination: number; type: string }>)) {
+      for (const part of data.damageParts as Array<{
+        number: number;
+        denomination: number;
+        type: string;
+      }>) {
         if (!ATTACK_DAMAGE_CANONICAL.has(part.type)) {
           const msg = `Unknown damage type "${part.type}" — verify it matches dnd5e system values`;
           warnings.push(msg);
           console.warn(`[${MODULE_ID}] ${msg}`);
         }
       }
-      for (const prop of (data.properties as string[])) {
+      for (const prop of data.properties as string[]) {
         if (!ATTACK_PROPERTY_CANONICAL.has(prop)) {
           const msg = `Unknown weapon property "${prop}" — verify it matches dnd5e system values`;
           warnings.push(msg);
@@ -7518,27 +7664,30 @@ export class FoundryDataAccess {
       const activityId: string = (foundry.utils as any).randomID(16);
 
       // 5. Damage parts for the activity (all except the first — which is system.damage.base)
-      const activityDamageParts = (data.damageParts as Array<{ number: number; denomination: number; type: string }>)
+      const activityDamageParts = (
+        data.damageParts as Array<{ number: number; denomination: number; type: string }>
+      )
         .slice(1)
-        .map((p) => ({
-          types:        [p.type],
-          number:       p.number,
+        .map(p => ({
+          types: [p.type],
+          number: p.number,
           denomination: p.denomination,
-          bonus:        '',
-          scaling:      { mode: '', number: 1 },
-          custom:       { enabled: false },
+          bonus: '',
+          scaling: { mode: '', number: 1 },
+          custom: { enabled: false },
         }));
 
       // 6. Range object (system-level — holds the real range/reach)
-      const rangeObj = data.attackType === 'melee'
-        ? { value: data.reachFt ?? 5, long: null,                         units: 'ft' }
-        : { value: data.rangeFt,       long: data.longRangeFt ?? null,     units: 'ft' };
+      const rangeObj =
+        data.attackType === 'melee'
+          ? { value: data.reachFt ?? 5, long: null, units: 'ft' }
+          : { value: data.rangeFt, long: data.longRangeFt ?? null, units: 'ft' };
 
       // 7. Conditional 2024-only fields
       const sourceRules: string = data.sourceRules ?? '2014';
-      const masteryField    = sourceRules === '2024' ? { mastery: '' }                   : {};
-      const abilityField    = sourceRules === '2024' ? { ability: data.effectiveAbility } : {};
-      const classification  = sourceRules === '2014' ? 'weapon'                           : '';
+      const masteryField = sourceRules === '2024' ? { mastery: '' } : {};
+      const abilityField = sourceRules === '2024' ? { ability: data.effectiveAbility } : {};
+      const classification = sourceRules === '2014' ? 'weapon' : '';
 
       // 8. Build item data
       const itemData: Record<string, any> = {
@@ -7546,101 +7695,117 @@ export class FoundryDataAccess {
         type: 'weapon',
         system: {
           description: {
-            value:  data.description ?? '',
-            chat:   '',
+            value: data.description ?? '',
+            chat: '',
             unidentified: '',
           },
           source: {
             custom: '',
-            book:   data.sourceBook ?? '',
-            page:   data.sourcePage ?? '',
+            book: data.sourceBook ?? '',
+            page: data.sourcePage ?? '',
             license: '',
-            rules:  sourceRules,
+            rules: sourceRules,
           },
-          quantity:  1,
-          weight:    { value: 0, units: 'lb' },
-          price:     { value: 0, denomination: 'gp' },
+          quantity: 1,
+          weight: { value: 0, units: 'lb' },
+          price: { value: 0, denomination: 'gp' },
           attunement: '',
-          equipped:   data.equipped !== false,
-          rarity:     '',
+          equipped: data.equipped !== false,
+          rarity: '',
           identified: true,
-          activation:  {
-            type:      data.activationType ?? 'action',
-            value:     1,
+          activation: {
+            type: data.activationType ?? 'action',
+            value: 1,
             condition: '',
-            override:  false,
+            override: false,
           },
-          duration:   { value: '',  units: '' },
-          cover:      null,
-          target:     {
-            template:   { count: '', contiguous: false, type: '', size: '', width: '', height: '', units: '' },
-            affects:    { count: '', type: '', choice: false, special: '' },
-            prompt:     true,
-            override:   false,
+          duration: { value: '', units: '' },
+          cover: null,
+          target: {
+            template: {
+              count: '',
+              contiguous: false,
+              type: '',
+              size: '',
+              width: '',
+              height: '',
+              units: '',
+            },
+            affects: { count: '', type: '', choice: false, special: '' },
+            prompt: true,
+            override: false,
           },
-          range:       rangeObj,
-          uses:        { value: null, max: '', recovery: [], prompt: true },
-          damage:      {
+          range: rangeObj,
+          uses: { value: null, max: '', recovery: [], prompt: true },
+          damage: {
             base: {
-              types:        [(data.damageParts as any[])[0].type],
-              number:       (data.damageParts as any[])[0].number,
+              types: [(data.damageParts as any[])[0].type],
+              number: (data.damageParts as any[])[0].number,
               denomination: (data.damageParts as any[])[0].denomination,
-              bonus:        '',
-              scaling:      { mode: '', number: 1 },
-              custom:       { enabled: false },
+              bonus: '',
+              scaling: { mode: '', number: 1 },
+              custom: { enabled: false },
             },
           },
-          type:        { value: data.weaponClass ?? 'natural', baseItem: '' },
-          properties:  (data.properties as string[]),
-          proficient:  1,
+          type: { value: data.weaponClass ?? 'natural', baseItem: '' },
+          properties: data.properties as string[],
+          proficient: 1,
           magicalBonus: null,
           ...masteryField,
           activities: {
             [activityId]: {
-              _id:          activityId,
-              type:         'attack',
-              name:         '',
-              img:          '',
-              sort:         0,
-              description:  {},
-              activation:   {
-                type:      data.activationType ?? 'action',
-                value:     1,
+              _id: activityId,
+              type: 'attack',
+              name: '',
+              img: '',
+              sort: 0,
+              description: {},
+              activation: {
+                type: data.activationType ?? 'action',
+                value: 1,
                 condition: '',
-                override:  false,
+                override: false,
               },
-              duration:     { units: '', value: '', override: false },
-              target:       {
-                template:  { count: '', contiguous: false, type: '', size: '', width: '', height: '', units: '' },
-                affects:   { count: '', type: '', choice: false, special: '' },
-                prompt:    true,
-                override:  false,
+              duration: { units: '', value: '', override: false },
+              target: {
+                template: {
+                  count: '',
+                  contiguous: false,
+                  type: '',
+                  size: '',
+                  width: '',
+                  height: '',
+                  units: '',
+                },
+                affects: { count: '', type: '', choice: false, special: '' },
+                prompt: true,
+                override: false,
               },
-              range:        { units: 'self', override: false },
-              uses:         { spent: 0, max: '', recovery: [] },
-              consumption:  {
-                targets:   [],
-                scaling:   { allowed: false, max: '' },
+              range: { units: 'self', override: false },
+              uses: { spent: 0, max: '', recovery: [] },
+              consumption: {
+                targets: [],
+                scaling: { allowed: false, max: '' },
                 spellSlot: true,
               },
               attack: {
-                ability:   '',
-                bonus:     data.attackBonus > 0 ? String(data.attackBonus) : '',
-                critical:  { threshold: null },
-                flat:      false,
+                ability: '',
+                bonus: data.attackBonus > 0 ? String(data.attackBonus) : '',
+                critical: { threshold: null },
+                flat: false,
                 type: {
-                  value:         data.attackType ?? 'melee',
+                  value: data.attackType ?? 'melee',
                   classification: classification,
                 },
                 ...abilityField,
               },
               damage: {
-                critical:    { bonus: '' },
+                critical: { bonus: '' },
                 includeBase: true,
-                parts:       activityDamageParts,
+                parts: activityDamageParts,
               },
-              effects:  [],
-              save:     { ability: '', dc: { formula: '', calculation: '' } },
+              effects: [],
+              save: { ability: '', dc: { formula: '', calculation: '' } },
             },
           },
         },
@@ -7649,25 +7814,30 @@ export class FoundryDataAccess {
       // 9. Create the item on the actor
       const created = (await actor.createEmbeddedDocuments('Item', [itemData]))[0];
       if (!created) {
-        throw new Error(`Failed to create attack item "${data.featureName}" on actor "${actor.name}"`);
+        throw new Error(
+          `Failed to create attack item "${data.featureName}" on actor "${actor.name}"`
+        );
       }
 
-      this.auditLog('addAttackToActor', { actorId: actor.id, featureName: data.featureName }, 'success');
+      this.auditLog(
+        'addAttackToActor',
+        { actorId: actor.id, featureName: data.featureName },
+        'success'
+      );
 
       return {
-        success:  true,
-        actor:    { id: actor.id,    name: actor.name },
-        item:     { id: created.id,  name: created.name, type: 'weapon' },
+        success: true,
+        actor: { id: actor.id, name: actor.name },
+        item: { id: created.id, name: created.name, type: 'weapon' },
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add attack to actor`, error);
       this.auditLog(
         'addAttackToActor',
         { actorIdentifier: data.actorIdentifier, featureName: data.featureName },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -7694,19 +7864,23 @@ export class FoundryDataAccess {
 
       // 2. Duplicate check (case-insensitive name match)
       const existing = actor.items.find(
-        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase(),
+        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase()
       );
       if (existing) {
         throw new Error(
           `An item named "${data.featureName}" already exists on actor "${actor.name}". ` +
-          `Remove or rename it first.`,
+            `Remove or rename it first.`
         );
       }
 
       // 3. Soft validation — collect warnings, never block
       const warnings: string[] = [];
 
-      for (const part of (data.damageParts as Array<{ number: number; denomination: number; type: string }>)) {
+      for (const part of data.damageParts as Array<{
+        number: number;
+        denomination: number;
+        type: string;
+      }>) {
         if (!AURA_DAMAGE_CANONICAL.has(part.type)) {
           const msg = `Unknown damage type "${part.type}" — verify it matches dnd5e system values`;
           warnings.push(msg);
@@ -7728,80 +7902,82 @@ export class FoundryDataAccess {
       const itemData = {
         name: data.featureName,
         type: 'feat',
-        img:  'systems/dnd5e/icons/svg/items/feature.svg',
+        img: 'systems/dnd5e/icons/svg/items/feature.svg',
         system: {
           description: { value: data.description ?? '', chat: '' },
           identifier,
           source: {
             revision: 1,
-            rules:    data.sourceRules ?? '2014',
-            custom:   '',
-            book:     data.sourceBook  ?? '',
-            page:     data.sourcePage  ?? '',
-            license:  '',
+            rules: data.sourceRules ?? '2014',
+            custom: '',
+            book: data.sourceBook ?? '',
+            page: data.sourcePage ?? '',
+            license: '',
           },
-          type:          { value: 'monster', subtype: '' },
-          uses:          { spent: 0, recovery: [], max: '' },
-          advancement:   [],
-          crewed:        false,
-          enchant:       {},
+          type: { value: 'monster', subtype: '' },
+          uses: { spent: 0, recovery: [], max: '' },
+          advancement: [],
+          crewed: false,
+          enchant: {},
           prerequisites: { items: [], repeatable: false, level: null },
-          properties:    [],
-          requirements:  '',
+          properties: [],
+          requirements: '',
           activities: {
             [activityId]: {
-              _id:  activityId,
-              type: 'damage',           // activity type: damage — no attack roll, no save
+              _id: activityId,
+              type: 'damage', // activity type: damage — no attack roll, no save
               name: '',
               sort: 0,
               activation: {
-                type:     data.activationType ?? 'action',
-                value:    1,
+                type: data.activationType ?? 'action',
+                value: 1,
                 override: false,
                 // NO condition — not present in real dnd5e 5.1.8 schema
               },
               consumption: {
-                scaling:   { allowed: false },
-                spellSlot: true,        // confirmed: true in real Banshee Wail schema
-                targets:   [],          // no uses management in V1
+                scaling: { allowed: false },
+                spellSlot: true, // confirmed: true in real Banshee Wail schema
+                targets: [], // no uses management in V1
               },
-              description: {},          // empty object — confirmed from real schema
+              description: {}, // empty object — confirmed from real schema
               duration: {
-                units:         'inst',
+                units: 'inst',
                 concentration: false,
-                override:      false,
+                override: false,
               },
               effects: [],
-              range:   { units: 'self', override: false }, // NO value, NO special
-              uses:    { spent: 0, recovery: [] },          // NO max field
+              range: { units: 'self', override: false }, // NO value, NO special
+              uses: { spent: 0, recovery: [] }, // NO max field
               target: {
                 template: {
                   contiguous: false,
-                  units:      data.areaUnits ?? 'ft',
-                  count:      '',
-                  type:       mappedAreaType,
-                  size:       String(data.areaSize),
-                  width:      '',
-                  height:     '',
+                  units: data.areaUnits ?? 'ft',
+                  count: '',
+                  type: mappedAreaType,
+                  size: String(data.areaSize),
+                  width: '',
+                  height: '',
                 },
                 affects: {
-                  count:   '',
-                  type:    data.affectsType ?? 'creature',
-                  choice:  false,
+                  count: '',
+                  type: data.affectsType ?? 'creature',
+                  choice: false,
                   special: '',
                 },
                 override: false,
-                prompt:   true,
+                prompt: true,
               },
               damage: {
-                critical: { allow: false },  // only this key — no bonus, no dice
-                parts: (data.damageParts as Array<{ number: number; denomination: number; type: string }>).map((p) => ({
-                  types:        [p.type],
-                  number:       p.number,
+                critical: { allow: false }, // only this key — no bonus, no dice
+                parts: (
+                  data.damageParts as Array<{ number: number; denomination: number; type: string }>
+                ).map(p => ({
+                  types: [p.type],
+                  number: p.number,
                   denomination: p.denomination,
-                  bonus:        '',
-                  scaling:      { mode: '', number: 1 }, // mode: '' required — from real schema
-                  custom:       { enabled: false },       // NO formula field
+                  bonus: '',
+                  scaling: { mode: '', number: 1 }, // mode: '' required — from real schema
+                  custom: { enabled: false }, // NO formula field
                 })),
                 // NO onSave — damage activity has no save concept
               },
@@ -7814,29 +7990,32 @@ export class FoundryDataAccess {
       };
 
       // 7. Create embedded item
-      const [created] = await actor.createEmbeddedDocuments('Item', [itemData]) as any[];
+      const [created] = (await actor.createEmbeddedDocuments('Item', [itemData])) as any[];
       if (!created) {
         throw new Error(
-          `Failed to create aura item "${data.featureName}" on actor "${actor.name}"`,
+          `Failed to create aura item "${data.featureName}" on actor "${actor.name}"`
         );
       }
 
-      this.auditLog('addAuraToActor', { actorId: actor.id, featureName: data.featureName }, 'success');
+      this.auditLog(
+        'addAuraToActor',
+        { actorId: actor.id, featureName: data.featureName },
+        'success'
+      );
 
       return {
-        success:  true,
-        actor:    { id: actor.id,    name: actor.name },
-        item:     { id: created.id,  name: created.name, type: 'feat' },
+        success: true,
+        actor: { id: actor.id, name: actor.name },
+        item: { id: created.id, name: created.name, type: 'feat' },
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add aura to actor`, error);
       this.auditLog(
         'addAuraToActor',
         { actorIdentifier: data.actorIdentifier, featureName: data.featureName },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -7863,12 +8042,12 @@ export class FoundryDataAccess {
 
       // 2. Duplicate check (case-insensitive)
       const existing = actor.items.find(
-        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase(),
+        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase()
       );
       if (existing) {
         throw new Error(
           `An item named "${data.featureName}" already exists on actor "${actor.name}". ` +
-          `Remove or rename it first.`,
+            `Remove or rename it first.`
         );
       }
 
@@ -7879,54 +8058,57 @@ export class FoundryDataAccess {
       const itemData = {
         name: data.featureName,
         type: 'feat',
-        img:  'systems/dnd5e/icons/svg/items/feature.svg',
+        img: 'systems/dnd5e/icons/svg/items/feature.svg',
         system: {
           description: { value: data.description ?? '', chat: '' },
           identifier,
           source: {
             revision: 1,
-            rules:    data.sourceRules ?? '2014',
-            custom:   '',
-            book:     data.sourceBook  ?? '',
-            page:     data.sourcePage  ?? '',
-            license:  '',
+            rules: data.sourceRules ?? '2014',
+            custom: '',
+            book: data.sourceBook ?? '',
+            page: data.sourcePage ?? '',
+            license: '',
           },
-          type:          { value: 'monster', subtype: '' },
-          uses:          { spent: 0, recovery: [], max: '' },
-          advancement:   [],
-          crewed:        false,
-          enchant:       {},
+          type: { value: 'monster', subtype: '' },
+          uses: { spent: 0, recovery: [], max: '' },
+          advancement: [],
+          crewed: false,
+          enchant: {},
           prerequisites: { items: [], repeatable: false, level: null },
-          properties:    [],
-          requirements:  '',
-          activities:    {},  // empty — passive feature has no mechanical activity
+          properties: [],
+          requirements: '',
+          activities: {}, // empty — passive feature has no mechanical activity
         },
         effects: [],
       };
 
       // 5. Create embedded item
-      const [created] = await actor.createEmbeddedDocuments('Item', [itemData]) as any[];
+      const [created] = (await actor.createEmbeddedDocuments('Item', [itemData])) as any[];
       if (!created) {
         throw new Error(
-          `Failed to create passive feature "${data.featureName}" on actor "${actor.name}"`,
+          `Failed to create passive feature "${data.featureName}" on actor "${actor.name}"`
         );
       }
 
-      this.auditLog('addPassiveFeatureToActor', { actorId: actor.id, featureName: data.featureName }, 'success');
+      this.auditLog(
+        'addPassiveFeatureToActor',
+        { actorId: actor.id, featureName: data.featureName },
+        'success'
+      );
 
       return {
         success: true,
-        actor:   { id: actor.id,    name: actor.name },
-        item:    { id: created.id,  name: created.name, type: 'feat' },
+        actor: { id: actor.id, name: actor.name },
+        item: { id: created.id, name: created.name, type: 'feat' },
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add passive feature to actor`, error);
       this.auditLog(
         'addPassiveFeatureToActor',
         { actorIdentifier: data.actorIdentifier, featureName: data.featureName },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -7954,19 +8136,19 @@ export class FoundryDataAccess {
 
       // 2. Duplicate check
       const existing = actor.items.find(
-        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase(),
+        (i: any) => i.name.toLowerCase() === data.featureName.toLowerCase()
       );
       if (existing) {
         throw new Error(
           `An item named "${data.featureName}" already exists on actor "${actor.name}". ` +
-          `Remove or rename it first.`,
+            `Remove or rename it first.`
         );
       }
 
       // 3. Soft validation — both damage groups unified
       const warnings: string[] = [];
       const allParts = [
-        ...(data.damageParts     as Array<{ type: string }>),
+        ...(data.damageParts as Array<{ type: string }>),
         ...(data.saveDamageParts as Array<{ type: string }>),
       ];
       for (const part of allParts) {
@@ -7979,41 +8161,45 @@ export class FoundryDataAccess {
 
       // 4. Generate two distinct activity IDs
       const attackActivityId: string = (foundry.utils as any).randomID(16);
-      const saveActivityId:   string = (foundry.utils as any).randomID(16);
+      const saveActivityId: string = (foundry.utils as any).randomID(16);
 
       // 5. Attack activity damage parts: damageParts[1+] (base is in system.damage.base)
-      const activityDamageParts = (data.damageParts as Array<{ number: number; denomination: number; type: string }>)
+      const activityDamageParts = (
+        data.damageParts as Array<{ number: number; denomination: number; type: string }>
+      )
         .slice(1)
-        .map((p) => ({
-          types:        [p.type],
-          number:       p.number,
+        .map(p => ({
+          types: [p.type],
+          number: p.number,
           denomination: p.denomination,
-          bonus:        '',
-          scaling:      { mode: '', number: 1 },
-          custom:       { enabled: false },
+          bonus: '',
+          scaling: { mode: '', number: 1 },
+          custom: { enabled: false },
         }));
 
       // 6. Save activity damage parts: ALL saveDamageParts (no base — independent)
-      const saveActivityDamageParts = (data.saveDamageParts as Array<{ number: number; denomination: number; type: string }>)
-        .map((p) => ({
-          types:        [p.type],
-          number:       p.number,
-          denomination: p.denomination,
-          bonus:        '',
-          scaling:      { mode: '', number: 1 },
-          custom:       { enabled: false },
-        }));
+      const saveActivityDamageParts = (
+        data.saveDamageParts as Array<{ number: number; denomination: number; type: string }>
+      ).map(p => ({
+        types: [p.type],
+        number: p.number,
+        denomination: p.denomination,
+        bonus: '',
+        scaling: { mode: '', number: 1 },
+        custom: { enabled: false },
+      }));
 
       // 7. System-level range (real reach/range — activity range is always 'self')
-      const rangeObj = data.attackType === 'melee'
-        ? { value: data.reachFt ?? 5, long: null,                     units: 'ft' }
-        : { value: data.rangeFt,       long: data.longRangeFt ?? null, units: 'ft' };
+      const rangeObj =
+        data.attackType === 'melee'
+          ? { value: data.reachFt ?? 5, long: null, units: 'ft' }
+          : { value: data.rangeFt, long: data.longRangeFt ?? null, units: 'ft' };
 
       // 8. Conditional 2024-only fields (same rules as Tipo A)
       const sourceRules: string = data.sourceRules ?? '2014';
-      const masteryField   = sourceRules === '2024' ? { mastery: '' }                   : {};
-      const abilityField   = sourceRules === '2024' ? { ability: data.effectiveAbility } : {};
-      const classification = sourceRules === '2014' ? 'weapon'                           : '';
+      const masteryField = sourceRules === '2024' ? { mastery: '' } : {};
+      const abilityField = sourceRules === '2024' ? { ability: data.effectiveAbility } : {};
+      const classification = sourceRules === '2014' ? 'weapon' : '';
 
       // 9. Build item data
       const itemData: Record<string, any> = {
@@ -8021,136 +8207,155 @@ export class FoundryDataAccess {
         type: 'weapon',
         system: {
           description: {
-            value:        data.description ?? '',
-            chat:         '',
+            value: data.description ?? '',
+            chat: '',
             unidentified: '',
           },
           source: {
-            custom:  '',
-            book:    data.sourceBook ?? '',
-            page:    data.sourcePage ?? '',
+            custom: '',
+            book: data.sourceBook ?? '',
+            page: data.sourcePage ?? '',
             license: '',
-            rules:   sourceRules,
+            rules: sourceRules,
           },
-          quantity:   1,
-          weight:     { value: 0, units: 'lb' },
-          price:      { value: 0, denomination: 'gp' },
+          quantity: 1,
+          weight: { value: 0, units: 'lb' },
+          price: { value: 0, denomination: 'gp' },
           attunement: '',
-          equipped:   data.equipped !== false,
-          rarity:     '',
+          equipped: data.equipped !== false,
+          rarity: '',
           identified: true,
           activation: {
-            type:      data.activationType ?? 'action',
-            value:     1,
+            type: data.activationType ?? 'action',
+            value: 1,
             condition: '',
-            override:  false,
-          },
-          duration: { value: '', units: '' },
-          cover:    null,
-          target:   {
-            template: { count: '', contiguous: false, type: '', size: '', width: '', height: '', units: '' },
-            affects:  { count: '', type: '', choice: false, special: '' },
-            prompt:   true,
             override: false,
           },
-          range:    rangeObj,
-          uses:     { value: null, max: '', recovery: [], prompt: true },
-          damage:   {
+          duration: { value: '', units: '' },
+          cover: null,
+          target: {
+            template: {
+              count: '',
+              contiguous: false,
+              type: '',
+              size: '',
+              width: '',
+              height: '',
+              units: '',
+            },
+            affects: { count: '', type: '', choice: false, special: '' },
+            prompt: true,
+            override: false,
+          },
+          range: rangeObj,
+          uses: { value: null, max: '', recovery: [], prompt: true },
+          damage: {
             base: {
-              types:        [(data.damageParts as any[])[0].type],
-              number:       (data.damageParts as any[])[0].number,
+              types: [(data.damageParts as any[])[0].type],
+              number: (data.damageParts as any[])[0].number,
               denomination: (data.damageParts as any[])[0].denomination,
-              bonus:        '',
-              scaling:      { mode: '', number: 1 },
-              custom:       { enabled: false },
+              bonus: '',
+              scaling: { mode: '', number: 1 },
+              custom: { enabled: false },
             },
           },
-          type:         { value: data.weaponClass ?? 'natural', baseItem: '' },
-          properties:   (data.properties as string[]),
-          proficient:   1,
+          type: { value: data.weaponClass ?? 'natural', baseItem: '' },
+          properties: data.properties as string[],
+          proficient: 1,
           magicalBonus: null,
           ...masteryField,
           activities: {
-
             // ── Activity 1: attack (sort 0) ───────────────────────────────
             [attackActivityId]: {
-              _id:         attackActivityId,
-              type:        'attack',
-              name:        '',
-              img:         '',
-              sort:        0,
+              _id: attackActivityId,
+              type: 'attack',
+              name: '',
+              img: '',
+              sort: 0,
               description: {},
-              activation:  {
-                type:      data.activationType ?? 'action',
-                value:     1,
+              activation: {
+                type: data.activationType ?? 'action',
+                value: 1,
                 condition: '',
-                override:  false,
-              },
-              duration:    { units: '', value: '', override: false },
-              target:      {
-                template: { count: '', contiguous: false, type: '', size: '', width: '', height: '', units: '' },
-                affects:  { count: '', type: '', choice: false, special: '' },
-                prompt:   true,
                 override: false,
               },
-              range:       { units: 'self', override: false },
-              uses:        { spent: 0, max: '', recovery: [] },
+              duration: { units: '', value: '', override: false },
+              target: {
+                template: {
+                  count: '',
+                  contiguous: false,
+                  type: '',
+                  size: '',
+                  width: '',
+                  height: '',
+                  units: '',
+                },
+                affects: { count: '', type: '', choice: false, special: '' },
+                prompt: true,
+                override: false,
+              },
+              range: { units: 'self', override: false },
+              uses: { spent: 0, max: '', recovery: [] },
               consumption: { targets: [], scaling: { allowed: false, max: '' }, spellSlot: true },
               attack: {
-                ability:  '',
-                bonus:    data.attackBonus > 0 ? String(data.attackBonus) : '',
+                ability: '',
+                bonus: data.attackBonus > 0 ? String(data.attackBonus) : '',
                 critical: { threshold: null },
-                flat:     false,
-                type:     { value: data.attackType ?? 'melee', classification },
+                flat: false,
+                type: { value: data.attackType ?? 'melee', classification },
                 ...abilityField,
               },
               damage: {
-                critical:    { bonus: '' },
+                critical: { bonus: '' },
                 includeBase: true,
-                parts:       activityDamageParts,
+                parts: activityDamageParts,
               },
               effects: [],
-              save:    { ability: '', dc: { formula: '', calculation: '' } },
+              save: { ability: '', dc: { formula: '', calculation: '' } },
             },
 
             // ── Activity 2: save (sort 1) ─────────────────────────────────
             [saveActivityId]: {
-              _id:         saveActivityId,
-              type:        'save',
-              name:        '',
-              sort:        1,
-              description: {},           // {} — not { chatFlavor: '' } (real schema confirmed)
-              activation:  {
-                type:     data.activationType ?? 'action',
-                value:    1,
+              _id: saveActivityId,
+              type: 'save',
+              name: '',
+              sort: 1,
+              description: {}, // {} — not { chatFlavor: '' } (real schema confirmed)
+              activation: {
+                type: data.activationType ?? 'action',
+                value: 1,
                 override: false,
                 // NO condition — per real schema
               },
-              duration:    { units: 'inst', concentration: false, override: false },
-              effects:     [],
-              range:       { units: 'self', override: false },
-              uses:        { spent: 0, recovery: [] },  // NO max
+              duration: { units: 'inst', concentration: false, override: false },
+              effects: [],
+              range: { units: 'self', override: false },
+              uses: { spent: 0, recovery: [] }, // NO max
               consumption: { scaling: { allowed: false }, spellSlot: true, targets: [] },
-              target:      {
+              target: {
                 template: {
-                  count: '', contiguous: false, type: '', size: '',
-                  width: '', height: '', units: '',
+                  count: '',
+                  contiguous: false,
+                  type: '',
+                  size: '',
+                  width: '',
+                  height: '',
+                  units: '',
                 },
-                affects:  { count: '1', type: 'creature', choice: false, special: '' },
+                affects: { count: '1', type: 'creature', choice: false, special: '' },
                 override: false,
-                prompt:   true,
+                prompt: true,
               },
               damage: {
                 onSave: data.saveOnSave ?? 'none',
-                parts:  saveActivityDamageParts,
+                parts: saveActivityDamageParts,
                 // NO includeBase — save damage is independent from weapon base damage
               },
               save: {
                 ability: [data.saveAbility],
-                dc:      { calculation: '', formula: String(data.saveDC) },
+                dc: { calculation: '', formula: String(data.saveDC) },
               },
             },
-
           },
         },
       };
@@ -8159,26 +8364,29 @@ export class FoundryDataAccess {
       const created = (await actor.createEmbeddedDocuments('Item', [itemData]))[0];
       if (!created) {
         throw new Error(
-          `Failed to create attack+save item "${data.featureName}" on actor "${actor.name}"`,
+          `Failed to create attack+save item "${data.featureName}" on actor "${actor.name}"`
         );
       }
 
-      this.auditLog('addAttackWithSaveToActor', { actorId: actor.id, featureName: data.featureName }, 'success');
+      this.auditLog(
+        'addAttackWithSaveToActor',
+        { actorId: actor.id, featureName: data.featureName },
+        'success'
+      );
 
       return {
-        success:  true,
-        actor:    { id: actor.id,    name: actor.name },
-        item:     { id: created.id,  name: created.name, type: 'weapon' },
+        success: true,
+        actor: { id: actor.id, name: actor.name },
+        item: { id: created.id, name: created.name, type: 'weapon' },
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add attack+save to actor`, error);
       this.auditLog(
         'addAttackWithSaveToActor',
         { actorIdentifier: data.actorIdentifier, featureName: data.featureName },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -8202,10 +8410,10 @@ export class FoundryDataAccess {
         throw new Error(`Actor not found: "${data.actorIdentifier}"`);
       }
 
-      const cls        = data.spellcastingClass  as string;
-      const lvl        = data.spellcastingLevel  as number;
-      const ability    = data.effectiveAbility   as string;
-      const idx        = lvl - 1; // 0-based index into slot tables
+      const cls = data.spellcastingClass as string;
+      const lvl = data.spellcastingLevel as number;
+      const ability = data.effectiveAbility as string;
+      const idx = lvl - 1; // 0-based index into slot tables
       const warnings: string[] = [];
 
       // 2. Build flat updates object for a single actor.update() call
@@ -8218,14 +8426,13 @@ export class FoundryDataAccess {
         // ── Pact Magic ────────────────────────────────────────────────────────
         // All regular slots set to 0; pact slots from table
         for (let i = 1; i <= 9; i++) {
-          updates[`system.spells.spell${i}.max`]   = 0;
+          updates[`system.spells.spell${i}.max`] = 0;
           updates[`system.spells.spell${i}.value`] = 0;
         }
         const pact = WARLOCK_PACT_TABLE[idx];
-        updates['system.spells.pact.max']   = pact.max;
+        updates['system.spells.pact.max'] = pact.max;
         updates['system.spells.pact.value'] = pact.max;
         updates['system.spells.pact.level'] = pact.level;
-
       } else {
         // ── Regular spell slots ───────────────────────────────────────────────
         let slotRow: number[];
@@ -8236,7 +8443,7 @@ export class FoundryDataAccess {
           slotRow = HALF_CASTER_SLOTS[idx];
           if (lvl === 1) {
             warnings.push(
-              `${cls} level 1 has no spell slots — use level 2+ to unlock spellcasting`,
+              `${cls} level 1 has no spell slots — use level 2+ to unlock spellcasting`
             );
           }
         } else {
@@ -8246,7 +8453,7 @@ export class FoundryDataAccess {
 
         for (let i = 1; i <= 9; i++) {
           const n = slotRow[i - 1];
-          updates[`system.spells.spell${i}.max`]   = n;
+          updates[`system.spells.spell${i}.max`] = n;
           updates[`system.spells.spell${i}.value`] = n;
         }
       }
@@ -8260,11 +8467,12 @@ export class FoundryDataAccess {
         const pact = WARLOCK_PACT_TABLE[idx];
         slots['pact'] = { max: pact.max, level: pact.level };
       } else {
-        const slotRow = cls === 'artificer'
-          ? ARTIFICER_SLOTS[idx]
-          : (cls === 'paladin' || cls === 'ranger')
-            ? HALF_CASTER_SLOTS[idx]
-            : FULL_CASTER_SLOTS[idx];
+        const slotRow =
+          cls === 'artificer'
+            ? ARTIFICER_SLOTS[idx]
+            : cls === 'paladin' || cls === 'ranger'
+              ? HALF_CASTER_SLOTS[idx]
+              : FULL_CASTER_SLOTS[idx];
 
         for (let i = 1; i <= 9; i++) {
           (slots as Record<string, number>)[`spell${i}`] = slotRow[i - 1];
@@ -8274,18 +8482,17 @@ export class FoundryDataAccess {
       this.auditLog('setActorSpellcasting', { actorId: actor.id, cls, lvl, ability }, 'success');
 
       return {
-        actor:        { id: actor.id, name: actor.name },
+        actor: { id: actor.id, name: actor.name },
         spellcasting: { ability, slots },
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to set actor spellcasting`, error);
       this.auditLog(
         'setActorSpellcasting',
         { actorIdentifier: data.actorIdentifier, spellcastingClass: data.spellcastingClass },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -8309,13 +8516,13 @@ export class FoundryDataAccess {
         throw new Error(`Actor not found: "${data.actorIdentifier}"`);
       }
 
-      const spellNames:      string[] = data.spellNames;
+      const spellNames: string[] = data.spellNames;
       const compendiumPacks: string[] = data.compendiumPacks ?? ['dnd5e.spells'];
-      const warnings:        string[] = [];
+      const warnings: string[] = [];
 
       // ── Phase A: deduplicate input (case-insensitive) ─────────────────────
-      const seen            = new Set<string>();
-      const unique:  string[] = [];
+      const seen = new Set<string>();
+      const unique: string[] = [];
       const skipped: Array<{ name: string; reason: string }> = [];
 
       for (const name of spellNames) {
@@ -8330,9 +8537,9 @@ export class FoundryDataAccess {
 
       // ── Phase B: build pack index maps (once per pack) ────────────────────
       interface PackMap {
-        packId:    string;
+        packId: string;
         packLabel: string;
-        nameMap:   Map<string, string>; // lowercase name → _id
+        nameMap: Map<string, string>; // lowercase name → _id
       }
       const packMaps: PackMap[] = [];
 
@@ -8346,7 +8553,7 @@ export class FoundryDataAccess {
         // Q6: type guard — Item packs only
         if (pack.metadata.type !== 'Item') {
           warnings.push(
-            `Pack "${packId}" has type "${pack.metadata.type}", expected "Item" — skipped`,
+            `Pack "${packId}" has type "${pack.metadata.type}", expected "Item" — skipped`
           );
           continue;
         }
@@ -8368,21 +8575,21 @@ export class FoundryDataAccess {
       if (packMaps.length === 0) {
         throw new Error(
           'No valid compendium packs available — check the compendiumPacks parameter. ' +
-          'Valid pack IDs for D&D 5e: "dnd5e.spells" (2014) or "dnd5e.spells24" (2024).',
+            'Valid pack IDs for D&D 5e: "dnd5e.spells" (2014) or "dnd5e.spells24" (2024).'
         );
       }
 
       // ── Phase C: per-spell search + import ───────────────────────────────
-      const added:    Array<{ name: string; packId: string; packLabel: string; itemId: string }> = [];
+      const added: Array<{ name: string; packId: string; packLabel: string; itemId: string }> = [];
       const notFound: string[] = [];
-      const failed:   Array<{ name: string; error: string }> = [];
+      const failed: Array<{ name: string; error: string }> = [];
 
       for (const name of unique) {
         const normalizedName = name.toLowerCase();
 
         // 1. Duplicate check on actor (only items of type 'spell')
         const existing = (actor.items as any[]).find(
-          (i: any) => i.type === 'spell' && i.name?.toLowerCase() === normalizedName,
+          (i: any) => i.type === 'spell' && i.name?.toLowerCase() === normalizedName
         );
         if (existing) {
           skipped.push({ name, reason: 'already on actor' });
@@ -8405,13 +8612,15 @@ export class FoundryDataAccess {
         }
 
         // 3. Fetch full document from compendium
-        const pack     = game.packs.get(found.packId);
+        const pack = game.packs.get(found.packId);
         const document = await (pack as any).getDocument(found.entryId);
 
         if (!document) {
           // Entry was in index but document is missing (shouldn't happen, defensive)
           notFound.push(name);
-          warnings.push(`"${name}" found in index but document missing in pack "${found.packId}" — skipped`);
+          warnings.push(
+            `"${name}" found in index but document missing in pack "${found.packId}" — skipped`
+          );
           continue;
         }
 
@@ -8421,12 +8630,12 @@ export class FoundryDataAccess {
 
         // 5. Embed individually — per-spell error isolation
         try {
-          const [created] = await actor.createEmbeddedDocuments('Item', [spellData]) as any[];
+          const [created] = (await actor.createEmbeddedDocuments('Item', [spellData])) as any[];
           added.push({
             name,
-            packId:    found.packId,
+            packId: found.packId,
             packLabel: found.packLabel,
-            itemId:    created.id,
+            itemId: created.id,
           });
         } catch (embedErr) {
           failed.push({
@@ -8437,30 +8646,33 @@ export class FoundryDataAccess {
       }
 
       // ── Phase D: audit + return ───────────────────────────────────────────
-      this.auditLog('addSpellsToActor', {
-        actorId:  actor.id,
-        added:    added.length,
-        skipped:  skipped.length,
-        notFound: notFound.length,
-        failed:   failed.length,
-      }, 'success');
+      this.auditLog(
+        'addSpellsToActor',
+        {
+          actorId: actor.id,
+          added: added.length,
+          skipped: skipped.length,
+          notFound: notFound.length,
+          failed: failed.length,
+        },
+        'success'
+      );
 
       return {
-        actor:    { id: actor.id, name: actor.name },
+        actor: { id: actor.id, name: actor.name },
         added,
         skipped,
         notFound,
         failed,
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add spells to actor`, error);
       this.auditLog(
         'addSpellsToActor',
         { actorIdentifier: data.actorIdentifier },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
@@ -8484,13 +8696,16 @@ export class FoundryDataAccess {
         throw new Error(`Actor not found: "${data.actorIdentifier}"`);
       }
 
-      const featureNames:    string[] = data.featureNames;
-      const compendiumPacks: string[] = data.compendiumPacks ?? ['dnd5e.monsterfeatures', 'dnd5e.classfeatures'];
-      const warnings:        string[] = [];
+      const featureNames: string[] = data.featureNames;
+      const compendiumPacks: string[] = data.compendiumPacks ?? [
+        'dnd5e.monsterfeatures',
+        'dnd5e.classfeatures',
+      ];
+      const warnings: string[] = [];
 
       // ── Phase A: deduplicate input (case-insensitive) ─────────────────────
-      const seen            = new Set<string>();
-      const unique:  string[] = [];
+      const seen = new Set<string>();
+      const unique: string[] = [];
       const skipped: Array<{ name: string; reason: string }> = [];
 
       for (const name of featureNames) {
@@ -8505,9 +8720,9 @@ export class FoundryDataAccess {
 
       // ── Phase B: build pack index maps (once per pack) ────────────────────
       interface PackMap {
-        packId:    string;
+        packId: string;
         packLabel: string;
-        nameMap:   Map<string, string>; // lowercase name → _id
+        nameMap: Map<string, string>; // lowercase name → _id
       }
       const packMaps: PackMap[] = [];
 
@@ -8521,7 +8736,7 @@ export class FoundryDataAccess {
         // Type guard — Item packs only
         if (pack.metadata.type !== 'Item') {
           warnings.push(
-            `Pack "${packId}" has type "${pack.metadata.type}", expected "Item" — skipped`,
+            `Pack "${packId}" has type "${pack.metadata.type}", expected "Item" — skipped`
           );
           continue;
         }
@@ -8543,16 +8758,16 @@ export class FoundryDataAccess {
       if (packMaps.length === 0) {
         throw new Error(
           'No valid compendium packs available — check the compendiumPacks parameter. ' +
-          'Valid pack IDs for D&D 5e: "dnd5e.monsterfeatures" or "dnd5e.classfeatures" (2014), ' +
-          '"dnd5e.monsterfeatures24" (2024 monster features). ' +
-          'Note: 2024 class features are embedded in class items and cannot be imported with this tool.',
+            'Valid pack IDs for D&D 5e: "dnd5e.monsterfeatures" or "dnd5e.classfeatures" (2014), ' +
+            '"dnd5e.monsterfeatures24" (2024 monster features). ' +
+            'Note: 2024 class features are embedded in class items and cannot be imported with this tool.'
         );
       }
 
       // ── Phase C: per-feature search + import ─────────────────────────────
-      const added:    Array<{ name: string; packId: string; packLabel: string; itemId: string }> = [];
+      const added: Array<{ name: string; packId: string; packLabel: string; itemId: string }> = [];
       const notFound: string[] = [];
-      const failed:   Array<{ name: string; error: string }> = [];
+      const failed: Array<{ name: string; error: string }> = [];
 
       for (const name of unique) {
         const normalizedName = name.toLowerCase();
@@ -8560,7 +8775,7 @@ export class FoundryDataAccess {
         // 1. Duplicate check on actor — name-only, any item type
         //    (feature names are semantically unique on an actor regardless of stored type)
         const existing = (actor.items as any[]).find(
-          (i: any) => i.name?.toLowerCase() === normalizedName,
+          (i: any) => i.name?.toLowerCase() === normalizedName
         );
         if (existing) {
           skipped.push({ name, reason: 'already on actor' });
@@ -8583,13 +8798,15 @@ export class FoundryDataAccess {
         }
 
         // 3. Fetch full document from compendium
-        const pack     = game.packs.get(found.packId);
+        const pack = game.packs.get(found.packId);
         const document = await (pack as any).getDocument(found.entryId);
 
         if (!document) {
           // Entry was in index but document is missing (shouldn't happen, defensive)
           notFound.push(name);
-          warnings.push(`"${name}" found in index but document missing in pack "${found.packId}" — skipped`);
+          warnings.push(
+            `"${name}" found in index but document missing in pack "${found.packId}" — skipped`
+          );
           continue;
         }
 
@@ -8599,12 +8816,12 @@ export class FoundryDataAccess {
 
         // 5. Embed individually — per-feature error isolation
         try {
-          const [created] = await actor.createEmbeddedDocuments('Item', [featureData]) as any[];
+          const [created] = (await actor.createEmbeddedDocuments('Item', [featureData])) as any[];
           added.push({
             name,
-            packId:    found.packId,
+            packId: found.packId,
             packLabel: found.packLabel,
-            itemId:    created.id,
+            itemId: created.id,
           });
         } catch (embedErr) {
           failed.push({
@@ -8615,35 +8832,1213 @@ export class FoundryDataAccess {
       }
 
       // ── Phase D: audit + return ───────────────────────────────────────────
-      this.auditLog('addFeaturesFromCompendium', {
-        actorId:  actor.id,
-        added:    added.length,
-        skipped:  skipped.length,
-        notFound: notFound.length,
-        failed:   failed.length,
-      }, 'success');
+      this.auditLog(
+        'addFeaturesFromCompendium',
+        {
+          actorId: actor.id,
+          added: added.length,
+          skipped: skipped.length,
+          notFound: notFound.length,
+          failed: failed.length,
+        },
+        'success'
+      );
 
       return {
-        actor:    { id: actor.id, name: actor.name },
+        actor: { id: actor.id, name: actor.name },
         added,
         skipped,
         notFound,
         failed,
         warnings,
       };
-
     } catch (error) {
       console.error(`[${MODULE_ID}] Failed to add features from compendium`, error);
       this.auditLog(
         'addFeaturesFromCompendium',
         { actorIdentifier: data.actorIdentifier },
         'failure',
-        error instanceof Error ? error.message : 'Unknown error',
+        error instanceof Error ? error.message : 'Unknown error'
       );
       throw error;
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Add a PF2e ability/strike/action/effect to an existing actor (pf2e-add-ability)
+  // ---------------------------------------------------------------------------
+
+  async addPf2eAbility(data: {
+    abilityType: 'strike' | 'action' | 'passive' | 'effect';
+    actorIdentifier: string;
+    name: string;
+    description?: string;
+    // Pre-built rule elements (validated + assembled server-side by buildRuleElements)
+    builtRules?: any[];
+    preferCompendium?: boolean;
+    compendiumPacks?: string[];
+    // strike
+    attackBonus?: number;
+    damageRolls?: Array<{ damage: string; damageType: string; category?: string | null }>;
+    traits?: string[];
+    attackEffects?: string[];
+    rangeIncrement?: number | null;
+    rangeMax?: number | null;
+    // action / passive
+    actionType?: 'action' | 'free' | 'reaction' | 'passive';
+    actions?: number | null;
+    category?: string | null;
+    frequency?: { max: number; per: string } | null;
+    // effect
+    durationValue?: number;
+    durationUnit?: string;
+    expiry?: string | null;
+    sustained?: boolean;
+    level?: number;
+    badgeValue?: number | null;
+    tokenIcon?: boolean;
+  }): Promise<any> {
+    this.validateFoundryState();
+
+    try {
+      // 1. System guard
+      if ((game.system as any).id !== 'pf2e') {
+        throw new Error(
+          `addPf2eAbility requires Pathfinder 2e. Current system: "${(game.system as any).id}".`
+        );
+      }
+
+      // 2. Resolve actor
+      const actor = this.findActorByIdentifier(data.actorIdentifier);
+      if (!actor) {
+        throw new Error(`Actor not found: "${data.actorIdentifier}"`);
+      }
+
+      // 3. Duplicate item-name guard (names are semantically unique on a sheet)
+      const normalizedName = data.name.toLowerCase();
+      const existingItem = (actor.items as any[]).find(
+        (i: any) => i.name?.toLowerCase() === normalizedName
+      );
+      if (existingItem) {
+        throw new Error(
+          `"${actor.name}" already has an item named "${data.name}" (id: ${existingItem.id}). ` +
+            `Use a different name or remove the existing item first.`
+        );
+      }
+
+      const builtRules: any[] = Array.isArray(data.builtRules) ? data.builtRules : [];
+
+      // 4. Compendium-first sourcing (only for named glossary abilities/effects, and
+      //    only when the caller did not author custom rule elements).
+      //    Strikes are always custom: there is no SRD pack of NPC melee attacks.
+      const compendiumEligible =
+        data.abilityType !== 'strike' && data.preferCompendium !== false && builtRules.length === 0;
+
+      if (compendiumEligible) {
+        const cloned = await this.tryClonePf2eAbilityFromCompendium(
+          actor,
+          data.name,
+          data.abilityType as 'action' | 'passive' | 'effect',
+          data.compendiumPacks
+        );
+        if (cloned) {
+          this.auditLog(
+            'addPf2eAbility',
+            { actorId: actor.id, name: data.name, source: 'compendium' },
+            'success'
+          );
+          return {
+            actor: { id: actor.id, name: actor.name },
+            item: cloned.item,
+            source: 'compendium',
+            packLabel: cloned.packLabel,
+            warnings: [],
+          };
+        }
+      }
+
+      // 5. Build a custom item for the chosen ability type
+      const itemData = this.buildPf2eAbilityItem(data, builtRules);
+
+      // 6. Embed
+      const [created] = (await actor.createEmbeddedDocuments('Item', [itemData])) as any[];
+      if (!created) {
+        throw new Error(`Failed to add "${data.name}" to "${actor.name}"`);
+      }
+
+      this.auditLog(
+        'addPf2eAbility',
+        { actorId: actor.id, name: data.name, abilityType: data.abilityType, source: 'custom' },
+        'success'
+      );
+
+      return {
+        actor: { id: actor.id, name: actor.name },
+        item: { id: created.id, name: created.name, type: created.type },
+        source: 'custom',
+        ruleCount: builtRules.length,
+        warnings: [],
+      };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to add PF2e ability`, error);
+      this.auditLog(
+        'addPf2eAbility',
+        { actorIdentifier: data.actorIdentifier, name: data.name },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Look up a named ability/effect in the PF2e SRD packs and clone it onto the
+   * actor if found. Returns null when no match exists (caller then authors a
+   * custom item). Mirrors the index→getDocument→toObject clone pattern.
+   */
+  private async tryClonePf2eAbilityFromCompendium(
+    actor: any,
+    name: string,
+    abilityType: 'action' | 'passive' | 'effect',
+    overridePacks?: string[]
+  ): Promise<{ item: { id: string; name: string; type: string }; packLabel: string } | null> {
+    const defaultPacks =
+      abilityType === 'effect'
+        ? [
+            'pf2e.bestiary-effects',
+            'pf2e.spell-effects',
+            'pf2e.feat-effects',
+            'pf2e.equipment-effects',
+          ]
+        : ['pf2e.bestiary-ability-glossary-srd', 'pf2e.actionspf2e', 'pf2e.feats-srd'];
+    const packIds = overridePacks && overridePacks.length > 0 ? overridePacks : defaultPacks;
+    const normalizedName = name.toLowerCase();
+
+    for (const packId of packIds) {
+      const pack = game.packs.get(packId);
+      if (!pack || pack.metadata.type !== 'Item') continue;
+
+      if (!pack.indexed) {
+        await pack.getIndex({});
+      }
+
+      let entryId: string | null = null;
+      for (const entry of pack.index.values() as IterableIterator<any>) {
+        if (entry.name && (entry.name as string).toLowerCase() === normalizedName) {
+          entryId = entry._id as string;
+          break;
+        }
+      }
+      if (!entryId) continue;
+
+      const document = await (pack as any).getDocument(entryId);
+      if (!document) continue;
+
+      const source = (document as any).toObject() as Record<string, any>;
+      delete source._id;
+
+      const [created] = (await actor.createEmbeddedDocuments('Item', [source])) as any[];
+      if (created) {
+        return {
+          item: { id: created.id, name: created.name, type: created.type },
+          packLabel: pack.metadata.label as string,
+        };
+      }
+    }
+
+    return null;
+  }
+
+  /** Build the embedded-item source object for a custom PF2e ability. */
+  private buildPf2eAbilityItem(data: any, builtRules: any[]): Record<string, any> {
+    const description = { value: data.description ?? '' };
+    const publication = { license: 'OGL', remaster: false, title: '' };
+
+    switch (data.abilityType) {
+      case 'strike': {
+        const damageRolls: Record<string, any> = {};
+        for (const roll of (data.damageRolls ?? []) as Array<{
+          damage: string;
+          damageType: string;
+          category?: string | null;
+        }>) {
+          const key: string = (foundry.utils as any).randomID(20);
+          damageRolls[key] = {
+            damage: roll.damage,
+            damageType: roll.damageType,
+            ...(roll.category ? { category: roll.category } : {}),
+          };
+        }
+
+        const range =
+          data.rangeIncrement != null || data.rangeMax != null
+            ? { increment: data.rangeIncrement ?? null, max: data.rangeMax ?? null }
+            : null;
+
+        return {
+          name: data.name,
+          type: 'melee',
+          system: {
+            description,
+            publication,
+            rules: builtRules,
+            slug: null,
+            action: 'strike',
+            area: null,
+            attackEffects: { value: data.attackEffects ?? [] },
+            bonus: { value: data.attackBonus ?? 0 },
+            damageRolls,
+            range,
+            traits: { value: data.traits ?? [], otherTags: [] },
+          },
+        };
+      }
+
+      case 'action':
+      case 'passive': {
+        const isPassive = data.abilityType === 'passive';
+        const actionType: string = isPassive ? 'passive' : (data.actionType ?? 'action');
+        // Action cost only applies to single/free/reaction "active" abilities.
+        const actionsValue = actionType === 'action' ? (data.actions ?? 1) : null;
+
+        return {
+          name: data.name,
+          type: 'action',
+          system: {
+            description,
+            publication,
+            rules: builtRules,
+            slug: null,
+            actionType: { value: actionType },
+            actions: { value: actionsValue },
+            category: data.category ?? null,
+            traits: { value: data.traits ?? [], otherTags: [] },
+            ...(data.frequency
+              ? {
+                  frequency: {
+                    max: data.frequency.max,
+                    value: data.frequency.max,
+                    per: data.frequency.per,
+                  },
+                }
+              : {}),
+          },
+        };
+      }
+
+      case 'effect': {
+        const unit: string = data.durationUnit ?? 'unlimited';
+        const isOpenEnded = unit === 'unlimited' || unit === 'encounter';
+        const expiry = isOpenEnded ? null : (data.expiry ?? 'turn-start');
+        const value = data.durationValue != null ? data.durationValue : isOpenEnded ? -1 : 1;
+
+        return {
+          name: data.name,
+          type: 'effect',
+          system: {
+            description,
+            publication,
+            rules: builtRules,
+            slug: null,
+            level: { value: data.level ?? 1 },
+            traits: { value: data.traits ?? [], otherTags: [] },
+            duration: {
+              value,
+              unit,
+              expiry,
+              sustained: data.sustained ?? false,
+            },
+            tokenIcon: { show: data.tokenIcon ?? true },
+            unidentified: false,
+            start: { value: 0, initiative: null },
+            badge:
+              data.badgeValue != null
+                ? { type: 'value', value: data.badgeValue, labels: null }
+                : null,
+            fromSpell: false,
+          },
+        };
+      }
+
+      default:
+        throw new Error(`Unknown abilityType: "${data.abilityType}"`);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bulk-import PF2e abilities/feats/effects from compendium packs (pf2e-add-features-from-compendium)
+  // ---------------------------------------------------------------------------
+
+  async addPf2eFeaturesFromCompendium(data: any): Promise<any> {
+    this.validateFoundryState();
+
+    if ((game.system as any).id !== 'pf2e') {
+      throw new Error(
+        `addPf2eFeaturesFromCompendium requires Pathfinder 2e. ` +
+          `Current system: "${(game.system as any).id}".`
+      );
+    }
+
+    try {
+      // 1. Resolve actor
+      const actor = this.findActorByIdentifier(data.actorIdentifier);
+      if (!actor) {
+        throw new Error(`Actor not found: "${data.actorIdentifier}"`);
+      }
+
+      const featureNames: string[] = data.featureNames;
+      const compendiumPacks: string[] = data.compendiumPacks ?? [
+        'pf2e.bestiary-ability-glossary-srd',
+        'pf2e.actionspf2e',
+        'pf2e.feats-srd',
+        'pf2e.equipment-srd',
+      ];
+      const warnings: string[] = [];
+
+      // ── Phase A: deduplicate input (case-insensitive) ─────────────────────
+      const seen = new Set<string>();
+      const unique: string[] = [];
+      const skipped: Array<{ name: string; reason: string }> = [];
+
+      for (const name of featureNames) {
+        const key = name.toLowerCase();
+        if (seen.has(key)) {
+          skipped.push({ name, reason: 'duplicate in input' });
+        } else {
+          seen.add(key);
+          unique.push(name);
+        }
+      }
+
+      // ── Phase B: build pack index maps (once per pack) ────────────────────
+      interface PackMap {
+        packId: string;
+        packLabel: string;
+        nameMap: Map<string, string>; // lowercase name → _id
+      }
+      const packMaps: PackMap[] = [];
+
+      for (const packId of compendiumPacks) {
+        const pack = game.packs.get(packId);
+        if (!pack) {
+          warnings.push(`Compendium pack "${packId}" not found — skipped`);
+          continue;
+        }
+        if (pack.metadata.type !== 'Item') {
+          warnings.push(
+            `Pack "${packId}" has type "${pack.metadata.type}", expected "Item" — skipped`
+          );
+          continue;
+        }
+        if (!pack.indexed) {
+          await pack.getIndex({});
+        }
+
+        const nameMap = new Map<string, string>();
+        for (const entry of pack.index.values() as IterableIterator<any>) {
+          if (entry.name) {
+            nameMap.set((entry.name as string).toLowerCase(), entry._id as string);
+          }
+        }
+        packMaps.push({ packId, packLabel: pack.metadata.label as string, nameMap });
+      }
+
+      if (packMaps.length === 0) {
+        throw new Error(
+          'No valid compendium packs available — check the compendiumPacks parameter. ' +
+            'Valid PF2e pack IDs include "pf2e.bestiary-ability-glossary-srd", ' +
+            '"pf2e.actionspf2e", "pf2e.feats-srd", and "pf2e.equipment-srd".'
+        );
+      }
+
+      // ── Phase C: per-feature search + import ─────────────────────────────
+      const added: Array<{ name: string; packId: string; packLabel: string; itemId: string }> = [];
+      const notFound: string[] = [];
+      const failed: Array<{ name: string; error: string }> = [];
+
+      for (const name of unique) {
+        const normalizedName = name.toLowerCase();
+
+        // Duplicate check on actor — name-only, any item type
+        const existing = (actor.items as any[]).find(
+          (i: any) => i.name?.toLowerCase() === normalizedName
+        );
+        if (existing) {
+          skipped.push({ name, reason: 'already on actor' });
+          continue;
+        }
+
+        // Lookup across packs — first-pack-wins
+        let found: { packId: string; packLabel: string; entryId: string } | null = null;
+        for (const pm of packMaps) {
+          const entryId = pm.nameMap.get(normalizedName);
+          if (entryId) {
+            found = { packId: pm.packId, packLabel: pm.packLabel, entryId };
+            break;
+          }
+        }
+        if (!found) {
+          notFound.push(name);
+          continue;
+        }
+
+        const pack = game.packs.get(found.packId);
+        const document = await (pack as any).getDocument(found.entryId);
+        if (!document) {
+          notFound.push(name);
+          warnings.push(
+            `"${name}" found in index but document missing in pack "${found.packId}" — skipped`
+          );
+          continue;
+        }
+
+        const featureData = (document as any).toObject() as Record<string, unknown>;
+        delete featureData._id;
+
+        try {
+          const [created] = (await actor.createEmbeddedDocuments('Item', [featureData])) as any[];
+          added.push({
+            name,
+            packId: found.packId,
+            packLabel: found.packLabel,
+            itemId: created.id,
+          });
+        } catch (embedErr) {
+          failed.push({
+            name,
+            error: embedErr instanceof Error ? embedErr.message : 'Unknown error',
+          });
+        }
+      }
+
+      this.auditLog(
+        'addPf2eFeaturesFromCompendium',
+        {
+          actorId: actor.id,
+          added: added.length,
+          skipped: skipped.length,
+          notFound: notFound.length,
+          failed: failed.length,
+        },
+        'success'
+      );
+
+      return {
+        actor: { id: actor.id, name: actor.name },
+        added,
+        skipped,
+        notFound,
+        failed,
+        warnings,
+      };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to add PF2e features from compendium`, error);
+      this.auditLog(
+        'addPf2eFeaturesFromCompendium',
+        { actorIdentifier: data.actorIdentifier },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Add a spellcasting entry (+ optional spells) to an existing actor
+  // (pf2e-add-spellcasting)
+  // ---------------------------------------------------------------------------
+
+  async addPf2eSpellcasting(data: {
+    actorIdentifier: string;
+    name: string;
+    tradition: 'arcane' | 'divine' | 'occult' | 'primal';
+    ability?: string;
+    preparation?: 'prepared' | 'spontaneous' | 'innate' | 'focus';
+    proficiency?: number;
+    spellDc?: number;
+    spellAttack?: number;
+    spells?: string[];
+    spellPacks?: string[];
+  }): Promise<any> {
+    this.validateFoundryState();
+
+    try {
+      // 1. System guard
+      if ((game.system as any).id !== 'pf2e') {
+        throw new Error(
+          `addPf2eSpellcasting requires Pathfinder 2e. Current system: "${(game.system as any).id}".`
+        );
+      }
+
+      // 2. Resolve actor
+      const actor = this.findActorByIdentifier(data.actorIdentifier);
+      if (!actor) {
+        throw new Error(`Actor not found: "${data.actorIdentifier}"`);
+      }
+
+      // 3. Duplicate entry-name guard
+      const normalizedName = data.name.toLowerCase();
+      const existingEntry = (actor.items as any[]).find(
+        (i: any) => i.name?.toLowerCase() === normalizedName
+      );
+      if (existingEntry) {
+        throw new Error(
+          `"${actor.name}" already has an item named "${data.name}" (id: ${existingEntry.id}). ` +
+            `Use a different name or remove the existing item first.`
+        );
+      }
+
+      // 4. Build + embed the spellcasting entry
+      const entryData = {
+        name: data.name,
+        type: 'spellcastingEntry',
+        system: {
+          description: { value: '' },
+          publication: { license: 'OGL', remaster: false, title: '' },
+          rules: [],
+          slug: null,
+          ability: { value: data.ability ?? 'cha' },
+          spelldc: { value: data.spellAttack ?? 0, dc: data.spellDc ?? 0 },
+          tradition: { value: data.tradition },
+          prepared: { value: data.preparation ?? 'innate' },
+          showSlotlessLevels: { value: false },
+          proficiency: { value: data.proficiency ?? 0 },
+          autoHeightenLevel: { value: null },
+          slots: {},
+        },
+      };
+
+      const [entry] = (await actor.createEmbeddedDocuments('Item', [entryData])) as any[];
+      if (!entry) {
+        throw new Error(`Failed to create spellcasting entry "${data.name}" on "${actor.name}"`);
+      }
+
+      // 5. Compendium-first spell sourcing → clone + link to the entry
+      const spellNames: string[] = Array.isArray(data.spells) ? data.spells : [];
+      const spellPacks: string[] =
+        Array.isArray(data.spellPacks) && data.spellPacks.length > 0
+          ? data.spellPacks
+          : ['pf2e.spells-srd'];
+
+      const added: Array<{ name: string; itemId: string; packLabel: string }> = [];
+      const notFound: string[] = [];
+      const failed: Array<{ name: string; error: string }> = [];
+
+      if (spellNames.length > 0) {
+        // Build pack index maps once.
+        interface PackMap {
+          packId: string;
+          packLabel: string;
+          nameMap: Map<string, string>;
+        }
+        const packMaps: PackMap[] = [];
+        for (const packId of spellPacks) {
+          const pack = game.packs.get(packId);
+          if (!pack || pack.metadata.type !== 'Item') continue;
+          if (!pack.indexed) {
+            await pack.getIndex({});
+          }
+          const nameMap = new Map<string, string>();
+          for (const e of pack.index.values() as IterableIterator<any>) {
+            if (e.name) nameMap.set((e.name as string).toLowerCase(), e._id as string);
+          }
+          packMaps.push({ packId, packLabel: pack.metadata.label as string, nameMap });
+        }
+
+        for (const spellName of spellNames) {
+          const normalized = spellName.toLowerCase();
+
+          let found: { packId: string; packLabel: string; entryId: string } | null = null;
+          for (const pm of packMaps) {
+            const entryId = pm.nameMap.get(normalized);
+            if (entryId) {
+              found = { packId: pm.packId, packLabel: pm.packLabel, entryId };
+              break;
+            }
+          }
+          if (!found) {
+            notFound.push(spellName);
+            continue;
+          }
+
+          try {
+            const pack = game.packs.get(found.packId);
+            const document = await (pack as any).getDocument(found.entryId);
+            if (!document) {
+              notFound.push(spellName);
+              continue;
+            }
+            const source = (document as any).toObject() as Record<string, any>;
+            delete source._id;
+            // Link the spell to the new entry.
+            source.system = source.system ?? {};
+            source.system.location = { ...(source.system.location ?? {}), value: entry.id };
+
+            const [createdSpell] = (await actor.createEmbeddedDocuments('Item', [source])) as any[];
+            if (createdSpell) {
+              added.push({
+                name: createdSpell.name,
+                itemId: createdSpell.id,
+                packLabel: found.packLabel,
+              });
+            } else {
+              failed.push({ name: spellName, error: 'embed returned no document' });
+            }
+          } catch (spellErr) {
+            failed.push({
+              name: spellName,
+              error: spellErr instanceof Error ? spellErr.message : 'Unknown error',
+            });
+          }
+        }
+      }
+
+      this.auditLog(
+        'addPf2eSpellcasting',
+        {
+          actorId: actor.id,
+          entryId: entry.id,
+          added: added.length,
+          notFound: notFound.length,
+          failed: failed.length,
+        },
+        'success'
+      );
+
+      return {
+        actor: { id: actor.id, name: actor.name },
+        entry: { id: entry.id, name: entry.name },
+        spells: { added, notFound, failed },
+      };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to add PF2e spellcasting`, error);
+      this.auditLog(
+        'addPf2eSpellcasting',
+        { actorIdentifier: data.actorIdentifier, name: data.name },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Remove embedded items (strikes/actions/abilities/effects/imported features)
+  // from an existing actor (pf2e-remove-ability)
+  // ---------------------------------------------------------------------------
+
+  async removePf2eItems(data: {
+    actorIdentifier: string;
+    names?: string[];
+    itemIds?: string[];
+    itemType?: 'strike' | 'action' | 'effect' | 'any';
+  }): Promise<any> {
+    this.validateFoundryState();
+
+    try {
+      // 1. System guard
+      if ((game.system as any).id !== 'pf2e') {
+        throw new Error(
+          `removePf2eItems requires Pathfinder 2e. Current system: "${(game.system as any).id}".`
+        );
+      }
+
+      // 2. Resolve actor
+      const actor = this.findActorByIdentifier(data.actorIdentifier);
+      if (!actor) {
+        throw new Error(`Actor not found: "${data.actorIdentifier}"`);
+      }
+
+      // 3. Map our abstract type filter → underlying PF2e item types.
+      //    "strike" is a melee item; action/passive both live on the "action" type.
+      const typeFilter: string[] | null =
+        !data.itemType || data.itemType === 'any'
+          ? null
+          : data.itemType === 'strike'
+            ? ['melee']
+            : data.itemType === 'action'
+              ? ['action']
+              : ['effect'];
+
+      const items = actor.items as any[];
+
+      // 4. Resolve targets — by id (exact) and by name (case-insensitive),
+      //    honoring the optional type filter. De-duplicate by item id.
+      const targets = new Map<string, any>(); // id → item
+      const notFound: { ids: string[]; names: string[] } = { ids: [], names: [] };
+
+      for (const id of data.itemIds ?? []) {
+        const item = items.find((i: any) => i.id === id);
+        if (item && (!typeFilter || typeFilter.includes(item.type))) {
+          targets.set(item.id, item);
+        } else {
+          notFound.ids.push(id);
+        }
+      }
+
+      for (const name of data.names ?? []) {
+        const normalized = name.toLowerCase();
+        const matches = items.filter(
+          (i: any) =>
+            i.name?.toLowerCase() === normalized && (!typeFilter || typeFilter.includes(i.type))
+        );
+        if (matches.length === 0) {
+          notFound.names.push(name);
+        } else {
+          for (const m of matches) targets.set(m.id, m);
+        }
+      }
+
+      // 5. Delete (single embedded-document call) and report.
+      const toDelete = Array.from(targets.values());
+      const removed = toDelete.map((i: any) => ({ id: i.id, name: i.name, type: i.type }));
+
+      if (toDelete.length > 0) {
+        await actor.deleteEmbeddedDocuments(
+          'Item',
+          toDelete.map((i: any) => i.id)
+        );
+      }
+
+      this.auditLog('removePf2eItems', { actorId: actor.id, removed: removed.length }, 'success');
+
+      return {
+        actor: { id: actor.id, name: actor.name },
+        removed,
+        notFound,
+      };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to remove PF2e items`, error);
+      this.auditLog(
+        'removePf2eItems',
+        { actorIdentifier: data.actorIdentifier },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Update an existing PF2e NPC's core stat-block values (pf2e-update-npc)
+  // ---------------------------------------------------------------------------
+
+  async updatePf2eNpc(data: {
+    actorIdentifier: string;
+    name?: string;
+    level?: number;
+    rarity?: string;
+    size?: string;
+    traits?: string[];
+    abilities?: Partial<Record<'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha', number>>;
+    hp?: number;
+    ac?: number;
+    perception?: number;
+    senses?: string[];
+    saves?: Partial<Record<'fortitude' | 'reflex' | 'will', number>>;
+    speed?: number;
+    otherSpeeds?: Array<{ type: string; value: number }>;
+    skills?: Array<{ skill: string; modifier: number }>;
+    languages?: string[];
+    publicNotes?: string;
+    blurb?: string;
+  }): Promise<any> {
+    this.validateFoundryState();
+
+    try {
+      if ((game.system as any).id !== 'pf2e') {
+        throw new Error(
+          `updatePf2eNpc requires Pathfinder 2e. Current system: "${(game.system as any).id}".`
+        );
+      }
+
+      const actor = this.findActorByIdentifier(data.actorIdentifier);
+      if (!actor) {
+        throw new Error(`Actor not found: "${data.actorIdentifier}"`);
+      }
+      if (actor.type !== 'npc') {
+        throw new Error(`"${actor.name}" is not an NPC (type: "${actor.type}").`);
+      }
+
+      // Foundry's Document#update deep-merges nested objects, so partial sub-objects
+      // (a single ability mod, one save, added skills) merge into the existing data;
+      // arrays (traits, senses, languages, otherSpeeds) are replaced wholesale.
+      const upd: any = {};
+      const system: any = {};
+      const changed: string[] = [];
+
+      if (data.name !== undefined) {
+        upd.name = data.name;
+        changed.push('name');
+      }
+
+      if (data.abilities) {
+        system.abilities = {};
+        for (const k of ['str', 'dex', 'con', 'int', 'wis', 'cha'] as const) {
+          const mod = data.abilities[k];
+          if (mod !== undefined) {
+            system.abilities[k] = { mod };
+            changed.push(`ability:${k}`);
+          }
+        }
+      }
+
+      const attributes: any = {};
+      if (data.ac !== undefined) {
+        attributes.ac = { value: data.ac };
+        changed.push('ac');
+      }
+      if (data.hp !== undefined) {
+        // Treat as "set HP to X": update both max and current.
+        attributes.hp = { value: data.hp, max: data.hp };
+        changed.push('hp');
+      }
+      if (data.speed !== undefined || data.otherSpeeds !== undefined) {
+        attributes.speed = {};
+        if (data.speed !== undefined) {
+          attributes.speed.value = data.speed;
+          changed.push('speed');
+        }
+        if (data.otherSpeeds !== undefined) {
+          attributes.speed.otherSpeeds = data.otherSpeeds;
+          changed.push('otherSpeeds');
+        }
+      }
+      if (Object.keys(attributes).length > 0) system.attributes = attributes;
+
+      const details: any = {};
+      if (data.level !== undefined) {
+        details.level = { value: data.level };
+        changed.push('level');
+      }
+      if (data.languages !== undefined) {
+        details.languages = { value: data.languages };
+        changed.push('languages');
+      }
+      if (data.publicNotes !== undefined) {
+        details.publicNotes = data.publicNotes;
+        changed.push('publicNotes');
+      }
+      if (data.blurb !== undefined) {
+        details.blurb = data.blurb;
+        changed.push('blurb');
+      }
+      if (Object.keys(details).length > 0) system.details = details;
+
+      if (data.perception !== undefined || data.senses !== undefined) {
+        system.perception = {};
+        if (data.perception !== undefined) {
+          system.perception.mod = data.perception;
+          changed.push('perception');
+        }
+        if (data.senses !== undefined) {
+          system.perception.senses = data.senses.map(label => ({ type: label }));
+          changed.push('senses');
+        }
+      }
+
+      if (data.saves) {
+        system.saves = {};
+        for (const s of ['fortitude', 'reflex', 'will'] as const) {
+          const value = data.saves[s];
+          if (value !== undefined) {
+            system.saves[s] = { value };
+            changed.push(`save:${s}`);
+          }
+        }
+      }
+
+      if (data.skills !== undefined) {
+        system.skills = {};
+        for (const { skill, modifier } of data.skills) {
+          system.skills[skill] = { base: modifier };
+        }
+        changed.push('skills');
+      }
+
+      const traits: any = {};
+      if (data.rarity !== undefined) {
+        traits.rarity = data.rarity;
+        changed.push('rarity');
+      }
+      if (data.size !== undefined) {
+        traits.size = { value: data.size };
+        changed.push('size');
+      }
+      if (data.traits !== undefined) {
+        traits.value = data.traits;
+        changed.push('traits');
+      }
+      if (Object.keys(traits).length > 0) system.traits = traits;
+
+      if (Object.keys(system).length > 0) upd.system = system;
+
+      if (Object.keys(upd).length === 0) {
+        return { actor: { id: actor.id, name: actor.name }, updatedFields: [] };
+      }
+
+      await actor.update(upd);
+
+      this.auditLog('updatePf2eNpc', { actorId: actor.id, fields: changed.length }, 'success');
+
+      return { actor: { id: actor.id, name: actor.name }, updatedFields: changed };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to update PF2e NPC`, error);
+      this.auditLog(
+        'updatePf2eNpc',
+        { actorIdentifier: data.actorIdentifier },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Update an existing embedded ability/strike/effect on an actor (pf2e-update-ability)
+  // ---------------------------------------------------------------------------
+
+  async updatePf2eAbility(data: {
+    actorIdentifier: string;
+    itemId?: string;
+    name?: string;
+    newName?: string;
+    description?: string;
+    traits?: string[];
+    // Present only when the caller supplied ruleElements (replaces system.rules wholesale).
+    builtRules?: any[];
+    // strike
+    attackBonus?: number;
+    damageRolls?: Array<{ damage: string; damageType: string; category?: string | null }>;
+    attackEffects?: string[];
+    rangeIncrement?: number | null;
+    rangeMax?: number | null;
+    // action / passive
+    actionType?: 'action' | 'free' | 'reaction' | 'passive';
+    actions?: number | null;
+    category?: string | null;
+    frequency?: { max: number; per: string } | null;
+    // effect
+    durationValue?: number;
+    durationUnit?: string;
+    expiry?: string | null;
+    sustained?: boolean;
+    level?: number;
+    badgeValue?: number | null;
+    tokenIcon?: boolean;
+  }): Promise<any> {
+    this.validateFoundryState();
+
+    try {
+      if ((game.system as any).id !== 'pf2e') {
+        throw new Error(
+          `updatePf2eAbility requires Pathfinder 2e. Current system: "${(game.system as any).id}".`
+        );
+      }
+
+      const actor = this.findActorByIdentifier(data.actorIdentifier);
+      if (!actor) {
+        throw new Error(`Actor not found: "${data.actorIdentifier}"`);
+      }
+
+      // Resolve the single target item (id is exact; name must be unambiguous).
+      let item: any;
+      if (data.itemId) {
+        item = (actor.items as any).get(data.itemId);
+        if (!item) {
+          throw new Error(`Item id "${data.itemId}" not found on "${actor.name}".`);
+        }
+      } else if (data.name) {
+        const normalized = data.name.toLowerCase();
+        const matches = (actor.items as any[]).filter(
+          (i: any) => i.name?.toLowerCase() === normalized
+        );
+        if (matches.length === 0) {
+          throw new Error(`No item named "${data.name}" found on "${actor.name}".`);
+        }
+        if (matches.length > 1) {
+          throw new Error(
+            `"${actor.name}" has ${matches.length} items named "${data.name}" — ` +
+              `specify itemId to disambiguate (ids: ${matches.map((m: any) => m.id).join(', ')}).`
+          );
+        }
+        item = matches[0];
+      } else {
+        throw new Error('Provide itemId or name to identify the item to update.');
+      }
+
+      const t: string = item.type;
+      const upd: any = {};
+      const system: any = {};
+      const changed: string[] = [];
+      const warnings: string[] = [];
+      const inapplicable = (field: string, applies: string) =>
+        warnings.push(`"${field}" applies to ${applies} items, not "${t}" — ignored.`);
+
+      // Common fields
+      if (data.newName !== undefined) {
+        upd.name = data.newName;
+        changed.push('name');
+      }
+      if (data.description !== undefined) {
+        system.description = { value: data.description };
+        changed.push('description');
+      }
+      if (data.traits !== undefined) {
+        system.traits = { value: data.traits };
+        changed.push('traits');
+      }
+      if (data.builtRules !== undefined) {
+        // Arrays are replaced wholesale by Foundry update — full rule replacement.
+        system.rules = data.builtRules;
+        changed.push('ruleElements');
+      }
+
+      // Strike (melee) fields
+      if (data.attackBonus !== undefined) {
+        if (t === 'melee') {
+          system.bonus = { value: data.attackBonus };
+          changed.push('attackBonus');
+        } else inapplicable('attackBonus', 'strike');
+      }
+      if (data.damageRolls !== undefined) {
+        if (t === 'melee') {
+          const rolls: any = {};
+          // Delete existing entries so the record is fully replaced, not merged.
+          for (const oldKey of Object.keys(item.system?.damageRolls ?? {})) {
+            rolls[`-=${oldKey}`] = null;
+          }
+          for (const roll of data.damageRolls) {
+            const key: string = (foundry.utils as any).randomID(20);
+            rolls[key] = {
+              damage: roll.damage,
+              damageType: roll.damageType,
+              ...(roll.category ? { category: roll.category } : {}),
+            };
+          }
+          system.damageRolls = rolls;
+          changed.push('damageRolls');
+        } else inapplicable('damageRolls', 'strike');
+      }
+      if (data.attackEffects !== undefined) {
+        if (t === 'melee') {
+          system.attackEffects = { value: data.attackEffects };
+          changed.push('attackEffects');
+        } else inapplicable('attackEffects', 'strike');
+      }
+      if (data.rangeIncrement !== undefined || data.rangeMax !== undefined) {
+        if (t === 'melee') {
+          system.range = {
+            increment: data.rangeIncrement ?? item.system?.range?.increment ?? null,
+            max: data.rangeMax ?? item.system?.range?.max ?? null,
+          };
+          changed.push('range');
+        } else inapplicable('range', 'strike');
+      }
+
+      // Action / passive fields
+      if (data.actionType !== undefined) {
+        if (t === 'action') {
+          system.actionType = { value: data.actionType };
+          changed.push('actionType');
+        } else inapplicable('actionType', 'action');
+      }
+      if (data.actions !== undefined) {
+        if (t === 'action') {
+          system.actions = { value: data.actions };
+          changed.push('actions');
+        } else inapplicable('actions', 'action');
+      }
+      if (data.category !== undefined) {
+        if (t === 'action') {
+          system.category = data.category;
+          changed.push('category');
+        } else inapplicable('category', 'action');
+      }
+      if (data.frequency !== undefined) {
+        if (t === 'action') {
+          system.frequency = data.frequency
+            ? { max: data.frequency.max, value: data.frequency.max, per: data.frequency.per }
+            : null;
+          changed.push('frequency');
+        } else inapplicable('frequency', 'action');
+      }
+
+      // Effect fields
+      const touchesDuration =
+        data.durationValue !== undefined ||
+        data.durationUnit !== undefined ||
+        data.expiry !== undefined ||
+        data.sustained !== undefined;
+      if (touchesDuration) {
+        if (t === 'effect') {
+          const duration: any = {};
+          if (data.durationValue !== undefined) duration.value = data.durationValue;
+          if (data.durationUnit !== undefined) duration.unit = data.durationUnit;
+          if (data.expiry !== undefined) duration.expiry = data.expiry;
+          if (data.sustained !== undefined) duration.sustained = data.sustained;
+          system.duration = duration;
+          changed.push('duration');
+        } else inapplicable('duration', 'effect');
+      }
+      if (data.level !== undefined) {
+        if (t === 'effect') {
+          system.level = { value: data.level };
+          changed.push('level');
+        } else inapplicable('level', 'effect');
+      }
+      if (data.badgeValue !== undefined) {
+        if (t === 'effect') {
+          system.badge =
+            data.badgeValue === null
+              ? null
+              : { type: 'value', value: data.badgeValue, labels: null };
+          changed.push('badge');
+        } else inapplicable('badge', 'effect');
+      }
+      if (data.tokenIcon !== undefined) {
+        if (t === 'effect') {
+          system.tokenIcon = { show: data.tokenIcon };
+          changed.push('tokenIcon');
+        } else inapplicable('tokenIcon', 'effect');
+      }
+
+      if (Object.keys(system).length > 0) upd.system = system;
+
+      if (Object.keys(upd).length === 0) {
+        return {
+          actor: { id: actor.id, name: actor.name },
+          item: { id: item.id, name: item.name, type: item.type },
+          updatedFields: [],
+          warnings,
+        };
+      }
+
+      await item.update(upd);
+
+      this.auditLog(
+        'updatePf2eAbility',
+        { actorId: actor.id, itemId: item.id, fields: changed.length },
+        'success'
+      );
+
+      return {
+        actor: { id: actor.id, name: actor.name },
+        item: { id: item.id, name: item.name, type: item.type },
+        updatedFields: changed,
+        warnings,
+      };
+    } catch (error) {
+      console.error(`[${MODULE_ID}] Failed to update PF2e ability`, error);
+      this.auditLog(
+        'updatePf2eAbility',
+        { actorIdentifier: data.actorIdentifier },
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
 }
 
 // =============================================================================
@@ -8666,44 +10061,67 @@ function slugify(name: string, fallback = 'feature'): string {
 // =============================================================================
 
 const NPC_DAMAGE_CANONICAL = new Set([
-  'acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning',
-  'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder',
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
 ]);
 
 const NPC_CONDITION_CANONICAL = new Set([
-  'blinded', 'charmed', 'deafened', 'exhaustion', 'frightened', 'grappled',
-  'incapacitated', 'invisible', 'paralyzed', 'petrified', 'poisoned',
-  'prone', 'restrained', 'stunned', 'unconscious',
+  'blinded',
+  'charmed',
+  'deafened',
+  'exhaustion',
+  'frightened',
+  'grappled',
+  'incapacitated',
+  'invisible',
+  'paralyzed',
+  'petrified',
+  'poisoned',
+  'prone',
+  'restrained',
+  'stunned',
+  'unconscious',
 ]);
 
 const NPC_SIZE_MAP: Record<string, string> = {
-  tiny:       'tiny',
-  small:      'sm',
-  medium:     'med',
-  large:      'lg',
-  huge:       'huge',
+  tiny: 'tiny',
+  small: 'sm',
+  medium: 'med',
+  large: 'lg',
+  huge: 'huge',
   gargantuan: 'grg',
 };
 
 const NPC_SKILL_MAP: Record<string, string> = {
-  'Acrobatics':      'acr',
+  Acrobatics: 'acr',
   'Animal Handling': 'ani',
-  'Arcana':          'arc',
-  'Athletics':       'ath',
-  'Deception':       'dec',
-  'History':         'his',
-  'Insight':         'ins',
-  'Intimidation':    'itm',
-  'Investigation':   'inv',
-  'Medicine':        'med',
-  'Nature':          'nat',
-  'Perception':      'prc',
-  'Performance':     'prf',
-  'Persuasion':      'per',
-  'Religion':        'rel',
+  Arcana: 'arc',
+  Athletics: 'ath',
+  Deception: 'dec',
+  History: 'his',
+  Insight: 'ins',
+  Intimidation: 'itm',
+  Investigation: 'inv',
+  Medicine: 'med',
+  Nature: 'nat',
+  Perception: 'prc',
+  Performance: 'prf',
+  Persuasion: 'per',
+  Religion: 'rel',
   'Sleight of Hand': 'slt',
-  'Stealth':         'ste',
-  'Survival':        'sur',
+  Stealth: 'ste',
+  Survival: 'sur',
 };
 
 function npcNormalizeCR(input: string | number): number {
@@ -8716,15 +10134,15 @@ function npcNormalizeCR(input: string | number): number {
 }
 
 function npcFormatCR(value: number): string {
-  if (value === 0)     return '0';
+  if (value === 0) return '0';
   if (value === 0.125) return '1/8';
-  if (value === 0.25)  return '1/4';
-  if (value === 0.5)   return '1/2';
+  if (value === 0.25) return '1/4';
+  if (value === 0.5) return '1/2';
   return String(Math.round(value));
 }
 
 function npcBuildSkillsBlock(
-  skills: Array<{ skill: string; proficiency: string }>,
+  skills: Array<{ skill: string; proficiency: string }>
 ): Record<string, { value: number }> {
   const result: Record<string, { value: number }> = {};
   for (const { skill, proficiency } of skills) {
@@ -8741,13 +10159,37 @@ function npcBuildSkillsBlock(
 // =============================================================================
 
 const ATTACK_DAMAGE_CANONICAL = new Set([
-  'acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning',
-  'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder',
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
 ]);
 
 const ATTACK_PROPERTY_CANONICAL = new Set([
-  'ada', 'amm', 'fin', 'fir', 'foc', 'hvy', 'lgt', 'lod', 'mgc',
-  'rch', 'ret', 'spc', 'thr', 'two', 'ver',
+  'ada',
+  'amm',
+  'fin',
+  'fir',
+  'foc',
+  'hvy',
+  'lgt',
+  'lod',
+  'mgc',
+  'rch',
+  'ret',
+  'spc',
+  'thr',
+  'two',
+  'ver',
 ]);
 
 // =============================================================================
@@ -8755,8 +10197,19 @@ const ATTACK_PROPERTY_CANONICAL = new Set([
 // =============================================================================
 
 const AURA_DAMAGE_CANONICAL = new Set([
-  'acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning',
-  'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder',
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
 ]);
 
 // =============================================================================
@@ -8764,8 +10217,19 @@ const AURA_DAMAGE_CANONICAL = new Set([
 // =============================================================================
 
 const ATTACK_WITH_SAVE_DAMAGE_CANONICAL = new Set([
-  'acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning',
-  'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder',
+  'acid',
+  'bludgeoning',
+  'cold',
+  'fire',
+  'force',
+  'lightning',
+  'necrotic',
+  'piercing',
+  'poison',
+  'psychic',
+  'radiant',
+  'slashing',
+  'thunder',
 ]);
 
 // =============================================================================
