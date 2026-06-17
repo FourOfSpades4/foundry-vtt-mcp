@@ -26,6 +26,8 @@ import { ActorCreationTools } from './tools/actor-creation.js';
 
 import { QuestCreationTools } from './tools/quest-creation.js';
 
+import { JournalManagementTools } from './tools/journal-management.js';
+
 import { DiceRollTools } from './tools/dice-roll.js';
 
 import { CampaignManagementTools } from './tools/campaign-management.js';
@@ -1217,6 +1219,8 @@ async function startBackend(): Promise<void> {
 
   const questCreationTools = new QuestCreationTools({ foundryClient, logger });
 
+  const journalManagementTools = new JournalManagementTools({ foundryClient, logger });
+
   const diceRollTools = new DiceRollTools({ foundryClient, logger });
 
   const campaignManagementTools = new CampaignManagementTools(foundryClient, logger);
@@ -1445,6 +1449,8 @@ async function startBackend(): Promise<void> {
     ...pf2eItemTools.getToolDefinitions(),
 
     ...questCreationTools.getToolDefinitions(),
+
+    ...journalManagementTools.getToolDefinitions(),
 
     ...diceRollTools.getToolDefinitions(),
 
@@ -1700,6 +1706,18 @@ async function startBackend(): Promise<void> {
 
                 case 'search-journals':
                   result = await questCreationTools.handleSearchJournals(args);
+
+                  break;
+
+                // Generic journal management tools
+
+                case 'create-journal-entry':
+                  result = await journalManagementTools.handleCreateJournalEntry(args);
+
+                  break;
+
+                case 'organize-journals':
+                  result = await journalManagementTools.handleOrganizeJournals(args);
 
                   break;
 

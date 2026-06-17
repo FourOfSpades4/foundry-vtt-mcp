@@ -3918,6 +3918,125 @@ export class FoundryDataAccess {
   }
 
   /**
+   * Create a plain journal entry with arbitrary pages.
+   *
+   * Unlike createJournalEntry (quest-flavored, always creates a per-journal
+   * folder), this honors the exact pages provided and only places the journal
+   * in a folder when folderName is supplied.
+   */
+  async createGenericJournalEntry(request: {
+    name: string;
+    pages: Array<{ name: string; content: string }>;
+    folderName?: string;
+  }): Promise<{ id: string; name: string; pageCount: number }> {
+    this.validateFoundryState();
+
+    // Use permission system for journal creation
+    const permissionCheck = permissionManager.checkWritePermission('createActor', {
+      quantity: 1, // Treat journal creation similar to actor creation for permissions
+    });
+
+    if (!permissionCheck.allowed) {
+      throw new Error(`Journal creation denied: ${permissionCheck.reason}`);
+    }
+
+    if (!request.pages || request.pages.length === 0) {
+      throw new Error('At least one page is required');
+    }
+
+    try {
+      const pages = request.pages.map(page => ({
+        type: 'text',
+        name: page.name,
+        text: { content: page.content },
+      }));
+
+      const journalData: any = {
+        name: request.name,
+        pages,
+        ownership: { default: 0 }, // GM only by default
+      };
+
+      // Only place in a folder when one is requested
+      if (request.folderName) {
+        journalData.folder = await this.getOrCreateFolder(request.folderName, 'JournalEntry');
+      }
+
+      const journal = await JournalEntry.create(journalData);
+
+      if (!journal) {
+        throw new Error('Failed to create journal entry');
+      }
+
+      const result = {
+        id: journal.id,
+        name: journal.name || request.name,
+        pageCount: pages.length,
+      };
+
+      this.auditLog('createGenericJournalEntry', request, 'success');
+      return result;
+    } catch (error) {
+      this.auditLog(
+        'createGenericJournalEntry',
+        request,
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Move existing journal entries into a folder (created if it doesn't exist).
+   */
+  async organizeJournals(request: { journalIds: string[]; folderName: string }): Promise<{
+    success: boolean;
+    folderName: string;
+    folderId: string | null;
+    moved: Array<{ id: string; name: string }>;
+    notFound: string[];
+  }> {
+    this.validateFoundryState();
+
+    const permissionCheck = permissionManager.checkWritePermission('createActor', {
+      quantity: 1,
+    });
+
+    if (!permissionCheck.allowed) {
+      throw new Error(`Journal organization denied: ${permissionCheck.reason}`);
+    }
+
+    try {
+      const folderId = await this.getOrCreateFolder(request.folderName, 'JournalEntry');
+
+      const moved: Array<{ id: string; name: string }> = [];
+      const notFound: string[] = [];
+
+      for (const journalId of request.journalIds) {
+        const journal = game.journal.get(journalId);
+        if (!journal) {
+          notFound.push(journalId);
+          continue;
+        }
+        await journal.update({ folder: folderId });
+        moved.push({ id: journal.id, name: journal.name || '' });
+      }
+
+      this.auditLog('organizeJournals', request, 'success');
+      return { success: true, folderName: request.folderName, folderId, moved, notFound };
+    } catch (error) {
+      this.auditLog(
+        'organizeJournals',
+        request,
+        'failure',
+        error instanceof Error ? error.message : 'Unknown error'
+      );
+      throw error;
+    }
+  }
+
+  /**
    * List all journal entries with page metadata
    */
   async listJournals(): Promise<
@@ -3925,6 +4044,7 @@ export class FoundryDataAccess {
       id: string;
       name: string;
       type: string;
+      folderName: string | null;
       pageCount: number;
       pages: Array<{ id: string; name: string; type: string }>;
     }>
@@ -3935,6 +4055,7 @@ export class FoundryDataAccess {
       id: journal.id || '',
       name: journal.name || '',
       type: 'JournalEntry',
+      folderName: journal.folder?.name ?? null,
       pageCount: journal.pages?.size || 0,
       pages:
         journal.pages?.map((page: any) => ({

@@ -64,6 +64,9 @@ export class QueryHandlers {
       this.handleGetJournalPageContent.bind(this);
     CONFIG.queries[`${modulePrefix}.updateJournalContent`] =
       this.handleUpdateJournalContent.bind(this);
+    CONFIG.queries[`${modulePrefix}.createGenericJournalEntry`] =
+      this.handleCreateGenericJournalEntry.bind(this);
+    CONFIG.queries[`${modulePrefix}.organizeJournals`] = this.handleOrganizeJournals.bind(this);
 
     // Phase 4: Dice roll queries
     CONFIG.queries[`${modulePrefix}.request-player-rolls`] =
@@ -579,6 +582,65 @@ export class QueryHandlers {
     } catch (error) {
       throw new Error(
         `Failed to create journal entry: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
+  }
+
+  /**
+   * Handle generic journal entry creation (plain journal with arbitrary pages)
+   */
+  async handleCreateGenericJournalEntry(data: any): Promise<any> {
+    try {
+      // SECURITY: Silent GM validation
+      const gmCheck = this.validateGMAccess();
+      if (!gmCheck.allowed) {
+        return { error: 'Access denied', success: false };
+      }
+
+      if (!data.name) {
+        throw new Error('name is required');
+      }
+      if (!Array.isArray(data.pages) || data.pages.length === 0) {
+        throw new Error('at least one page is required');
+      }
+
+      return await this.dataAccess.createGenericJournalEntry({
+        name: data.name,
+        pages: data.pages,
+        folderName: data.folderName,
+      });
+    } catch (error) {
+      throw new Error(
+        `Failed to create journal entry: ${error instanceof Error ? error.message : 'Unknown error'}`
+      );
+    }
+  }
+
+  /**
+   * Handle organize journals request (move journals into a folder)
+   */
+  async handleOrganizeJournals(data: any): Promise<any> {
+    try {
+      // SECURITY: Silent GM validation
+      const gmCheck = this.validateGMAccess();
+      if (!gmCheck.allowed) {
+        return { error: 'Access denied', success: false };
+      }
+
+      if (!Array.isArray(data.journalIds) || data.journalIds.length === 0) {
+        throw new Error('journalIds is required');
+      }
+      if (!data.folderName) {
+        throw new Error('folderName is required');
+      }
+
+      return await this.dataAccess.organizeJournals({
+        journalIds: data.journalIds,
+        folderName: data.folderName,
+      });
+    } catch (error) {
+      throw new Error(
+        `Failed to organize journals: ${error instanceof Error ? error.message : 'Unknown error'}`
       );
     }
   }
